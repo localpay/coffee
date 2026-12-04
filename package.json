@@ -1,8 +1,10 @@
 {
-  "name": "ette-sirenorder",
+  "name": "ette-sirenorder-cloudflare",
   "version": "1.0.0",
-  "description": "사내 카페 에떼 사이렌오더 (고객 화면 + 바리스타 화면 + 실시간 서버)",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4" }
 }

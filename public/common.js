@@ -13,12 +13,17 @@ async function api(path, opt = {}) {
   if (!r.ok) throw new Error(j.error || '요청에 실패했어요.');
   return j;
 }
-// 서버 이벤트 수신. 연결이 끊겼다 복구되면 onOpen으로 최신 데이터를 다시 받아요.
+// 실시간 연결(WebSocket). 끊기면 자동으로 다시 연결하고, 연결될 때마다 onOpen으로 최신 데이터를 받아요.
 function live(onMsg, onOpen) {
-  const es = new EventSource('/api/events');
-  es.onmessage = e => onMsg(JSON.parse(e.data));
-  es.onopen = () => onOpen && onOpen();
-  return es;
+  let ws, t;
+  const conn = () => {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/events');
+    ws.onopen = () => { onOpen && onOpen(); clearInterval(t); t = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000); };
+    ws.onmessage = e => { if (e.data !== 'pong') onMsg(JSON.parse(e.data)); };
+    ws.onclose = () => { clearInterval(t); setTimeout(conn, 2000); };
+  };
+  conn();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onOpen && onOpen(); }); // 화면 복귀 시 새로고침
 }
 function beep() {
   try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain();
