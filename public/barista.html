@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>에떼 바리스타</title>
+<link href="vendor/bootstrap.min.css" rel="stylesheet">
+<style>
+:root{--bs-success:#1e6b4a;--bs-success-rgb:30,107,74}
+[data-bs-theme=dark]{--bs-success:#4fb98a;--bs-success-rgb:79,185,138}
+.btn-success{--bs-btn-bg:var(--bs-success);--bs-btn-border-color:var(--bs-success);--bs-btn-hover-bg:var(--bs-success);--bs-btn-hover-border-color:var(--bs-success);--bs-btn-color:#fff}
+.no{font-size:1.8rem;font-weight:800;letter-spacing:.05em;line-height:1;color:var(--bs-success)}
+.top{position:sticky;top:0;background:var(--bs-body-bg);z-index:5;padding-top:env(safe-area-inset-top,0)}
+.out{text-decoration:line-through}
+</style>
+</head>
+<body>
+<div class="container-fluid" id="app"></div>
+<script src="common.js"></script>
+<script>
+// 바리스타 화면 열 이름 = 고객 화면 상태와 1:1 대응 (접수 대기 = 고객의 '주문 접수중')
+const COL = ['접수 대기', '접수 완료', '제조 중', '제조 완료', '픽업 대기'];
+const BTN = ['접수', '제조 시작', '제조 완료', '픽업 호출', '수령 완료'];
+let S = { pin: sessionStorage.getItem('pin'), orders: [], menu: [], soldOut: {}, paused: false, sound: true, err: '', now: Date.now() };
+const H = () => ({ 'x-pin': S.pin });
+
+async function load() {
+  try { const m = await api('/menu'); S.menu = m.menu; S.soldOut = m.soldOut; S.paused = m.paused;
+    S.orders = await api('/orders?scope=active', { headers: H() }); S.err = ''; }
+  catch (e) { if (S.pin) { S.err = e.message; S.pin = null; sessionStorage.removeItem('pin'); } }
+  render();
+}
+live(msg => {
+  if (msg.type === 'config') { S.soldOut = msg.soldOut; S.paused = msg.paused; }
+  if (msg.type === 'order' && S.pin) {
+    const o = msg.order, i = S.orders.findIndex(x => x.id === o.id);
+    if (o.st >= 5) { if (i >= 0) S.orders.splice(i, 1); }
+    else if (i >= 0) S.orders[i] = o;
+    else { S.orders.push(o); if (S.sound) beep(); }
+  }
+  render();
+}, load);
+
+function due(o) { if (o.pickup === 'now') return o.at + 10 * 60000; const [h, m] = o.pickup.split(':'); const d = new Date(); d.setHours(+h, +m, 0, 0); return d.getTime(); }
+function card(o) {
+  const late = o.st < 4 && S.now > due(o), mins = Math.floor((S.now - o.at) / 60000);
+  return `<div class="card mb-2"><div class="card-body p-2">
+  <div class="d-flex justify-content-between align-items-start mb-2"><div class="no">${o.no}</div>
+  <div class="text-end"><div class="small text-secondary">사번 ${o.emp} · ${mins}분 전</div>
+  <span class="badge ${late ? 'text-bg-danger' : 'text-bg-success'}">${o.pickup === 'now' ? '바로' : o.pickup} 픽업${late ? ' 지연' : ''}</span></div></div>
+  ${o.items.map(i => `<div class="border-top py-1"><b>${i.name}</b> ×${i.qty} <span class="small text-secondary">${[i.temp, i.shot ? '샷 추가' : ''].filter(Boolean).join(' · ')}</span></div>`).join('')}
+  <div class="d-flex justify-content-between align-items-center mt-2"><span class="small text-secondary">현장 결제 ${won(o.total)}</span>
+  <span class="d-flex gap-1">${o.st < 2 ? `<button class="btn btn-outline-danger btn-sm" data-a="cancel" data-id="${o.id}">취소</button>` : ''}
+  <button class="btn btn-success btn-sm" data-a="next" data-id="${o.id}">${BTN[o.st]}</button></span></div></div></div>`;
+}
+function render() {
+  const a = $('#app');
+  if (!S.pin) {
+    a.innerHTML = `<div class="mx-auto pt-5" style="max-width:340px"><h1 class="h4 mb-3">☕ 에떼 바리스타</h1>
+    <label class="form-label fw-semibold" for="pin">PIN</label><input id="pin" type="password" class="form-control mb-2" inputmode="numeric">
+    ${S.err ? `<div class="small text-danger mb-2">${S.err}</div>` : ''}<button class="btn btn-success w-100" data-a="login">들어가기</button></div>`;
+    return;
+  }
+  const cols = COL.map((name, s) => { const l = S.orders.filter(o => o.st === s).sort((x, y) => due(x) - due(y));
+    return `<div class="col"><h2 class="h6 d-flex justify-content-between">${name}<span class="badge text-bg-secondary">${l.length}</span></h2>
+    ${l.map(card).join('') || '<div class="border rounded p-3 text-center small text-secondary">주문이 없어요</div>'}</div>`; }).join('');
+  a.innerHTML = `<div class="top py-2"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div><b class="fs-5">☕ 에떼 바리스타</b><div class="small text-secondary">${hm(S.now)} 기준 · 픽업 희망 시간순</div></div>
+  <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" data-a="sound">알림음 ${S.sound ? 'ON' : 'OFF'}</button>
+  <button class="btn btn-sm ${S.paused ? 'btn-danger' : 'btn-outline-secondary'}" data-a="pause">${S.paused ? '주문 접수 재개' : '주문 접수 일시중지'}</button></div></div></div>
+  ${S.paused ? '<div class="alert alert-danger py-2">신규 주문 접수가 중지된 상태예요. 고객 화면에서 주문할 수 없어요.</div>' : ''}
+  <div class="card mb-3"><div class="card-body py-2"><div class="fw-semibold small mb-1">품절 관리 <span class="text-secondary fw-normal">탭하면 품절과 판매가 바뀌어요</span></div>
+  <div class="d-flex flex-wrap gap-1">${S.menu.map(m => `<button class="btn btn-sm rounded-pill ${S.soldOut[m.name] ? 'btn-danger out' : 'btn-outline-secondary'}" data-a="out" data-m="${m.name}">${m.name}</button>`).join('')}</div></div></div>
+  <div class="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">${cols}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, o = S.orders.find(x => x.id == b.dataset.id);
+  try {
+    if (a === 'login') { S.pin = $('#pin').value; sessionStorage.setItem('pin', S.pin); await load(); return; }
+    if (a === 'next') await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: o.st + 1 } });
+    else if (a === 'cancel') { if (confirm(`주문번호 ${o.no}을(를) 취소할까요?`)) await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: 6 } }); }
+    else if (a === 'out') await api('/soldout', { method: 'POST', headers: H(), body: { name: b.dataset.m, soldOut: !S.soldOut[b.dataset.m] } });
+    else if (a === 'pause') await api('/pause', { method: 'POST', headers: H(), body: { paused: !S.paused } });
+    else if (a === 'sound') S.sound = !S.sound;
+  } catch (x) { alert(x.message); }
+  render();
+});
+setInterval(() => { S.now = Date.now(); if (S.pin) render(); }, 30000);
+load();
+</script>
+</body>
+</html>
