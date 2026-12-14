@@ -23,13 +23,10 @@ td input.form-control,td select{min-width:5rem}
 .save{position:sticky;bottom:0;background:var(--bs-body-bg);border-top:1px solid var(--bs-border-color);padding:.6rem 0;z-index:5}
 .kpi{font-size:1.6rem;font-weight:800}
 </style>
-<link rel="stylesheet" href="brand.css">
-<link rel="stylesheet" href="studio.css">
 </head>
 <body>
-<div class="studio-app" id="app"></div>
+<div class="container-xl" id="app"></div>
 <script src="common.js"></script>
-<script src="brand-ui.js"></script>
 <script>
 let S = { pin: sessionStorage.getItem('apin'), menu: [], stats: null, day: '', dirty: false, err: '', ok: '' };
 const H = () => ({ 'x-pin': S.pin });
@@ -38,7 +35,7 @@ const kday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 async function load() {
   try {
     const m = await api('/menu'); S.menu = m.menu.map(x => ({ ...x, optStr: optText(x.opts) }));
-    if (S.pin) { [S.stats,B] = await Promise.all([api('/admin/stats?day=' + (S.day || kday()), { headers: H() }),api('/admin/brand',{headers:H()})]); }
+    if (S.pin) S.stats = await api('/admin/stats?day=' + (S.day || kday()), { headers: H() });
     S.dirty = false; S.err = '';
   } catch (e) { if (S.pin) { S.err = e.message; S.pin = null; sessionStorage.removeItem('apin'); } }
   render();
@@ -90,12 +87,14 @@ function menuView() {
 function render() {
   const a = $('#app');
   if (!S.pin) {
-    a.innerHTML = `<div class="mx-auto studio-login" style="max-width:400px"><h1 class="h3 mb-3 brand text-center">ETTE<small>관리자</small></h1>
+    a.innerHTML = `<div class="mx-auto pt-5" style="max-width:340px"><h1 class="h3 mb-3 brand text-center">ETTE<small>관리자</small></h1>
     <label class="form-label fw-semibold" for="pin">관리자 PIN</label><input id="pin" type="password" class="form-control mb-2" inputmode="numeric">
     ${S.err ? `<div class="small text-danger mb-2">${esc(S.err)}</div>` : ''}<button class="btn btn-success w-100" data-a="login">들어가기</button></div>`;
     return;
   }
-  a.innerHTML = studioView();
+  a.innerHTML = `<div class="d-flex justify-content-between align-items-center py-3"><h1 class="h4 mb-0 brand">ETTE<small>관리자</small></h1>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary btn-sm" href="/barista">바리스타 화면</a><button class="btn btn-outline-secondary btn-sm" data-a="logout">나가기</button></div></div>
+  ${statsView()}${menuView()}`;
 }
 // 입력은 다시 그리지 않고 값만 저장해요 (입력 중 커서가 튀지 않게)
 document.addEventListener('input', e => {
@@ -111,7 +110,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, k = +b.dataset.k; S.ok = '';
   try {
     if (a === 'login') { S.pin = $('#pin').value; sessionStorage.setItem('apin', S.pin); await load(); return; }
-    if (a === 'logout') { sessionStorage.removeItem('apin'); S.pin = null; draft=null; }
+    if (a === 'logout') { sessionStorage.removeItem('apin'); S.pin = null; }
     else if (a === 'add') { S.menu.push({ id: 0, cat: S.menu.at(-1)?.cat || '커피', name: '', price: 0, optStr: '', on: true }); S.dirty = true; }
     else if (a === 'del') { if (confirm(`${S.menu[k].name || '이 메뉴'}을(를) 삭제할까요? 저장해야 반영돼요.`)) { S.menu.splice(k, 1); S.dirty = true; } }
     else if (a === 'up' && k > 0) { [S.menu[k - 1], S.menu[k]] = [S.menu[k], S.menu[k - 1]]; S.dirty = true; }
@@ -130,8 +129,7 @@ document.addEventListener('click', async e => {
   } catch (x) { S.err = x.message; }
   render();
 });
+load();
 </script>
-<script src="studio.js"></script>
-<script>load();</script>
 </body>
 </html>

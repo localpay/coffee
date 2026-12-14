@@ -1,7 +1,6 @@
 // 주문 허브: 메뉴, 주문 저장, 고객/바리스타/관리자 화면 실시간 전달 (WebSocket Hibernation)
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_MENU } from './menu.js';
-import { DEFAULT_BRAND, cleanBrand } from './brand.js';
 
 // 주문 상태: 0 접수 대기 → 1 접수 → 2 제조 중 → 3 픽업 대기 → 4 수령 완료 / 5 취소
 // (예전 버전의 '제조 완료'와 '픽업 대기'를 하나로 합쳤어요. 제조가 끝나면 바로 픽업 호출돼요.)
@@ -19,13 +18,11 @@ export class OrderHub extends DurableObject {
     super(ctx, env);
     this.db = { ver: 2, seq: 0, day: '', daySeq: 0, orders: [], soldOut: {}, paused: false, perCup: 1.5, favs: {} };
     this.menu = [];
-    this.brand = structuredClone(DEFAULT_BRAND);
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get('db');
       if (d) Object.assign(this.db, d);
       if (!d || d.ver !== 2) this.migrate();
       this.menu = (await ctx.storage.get('menu')) || structuredClone(DEFAULT_MENU);
-      this.brand = (await ctx.storage.get('brand')) || structuredClone(DEFAULT_BRAND);
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -107,14 +104,7 @@ export class OrderHub extends DurableObject {
     const m = req.method, db = this.db;
     const body = async () => { try { return await req.json(); } catch (e) { return {}; } };
 
-    if (p === '/api/menu' && m === 'GET') return json({ menu: this.menu, brand: this.brand, ...this.cfg() });
-
-    const imageMatch = p.match(/^\/api\/brand-image\/([a-f0-9-]{36})$/);
-    if (imageMatch && m === 'GET') {
-      const data = await this.ctx.storage.get('brand-image:' + imageMatch[1]);
-      if (!data) return new Response('Not found', {status:404});
-      return new Response(Uint8Array.from(atob(data), c => c.charCodeAt(0)), {headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}});
-    }
+    if (p === '/api/menu' && m === 'GET') return json({ menu: this.menu, ...this.cfg() });
 
     // 로그인: 사번 형식(숫자 6~8자리)만 확인해요.
     if (p === '/api/login' && m === 'POST') {
@@ -194,19 +184,6 @@ export class OrderHub extends DurableObject {
     // ---- 관리자 ----
     if (p.startsWith('/api/admin/')) {
       if (!this.isAdmin(req)) return json({ error: 'PIN이 올바르지 않아요.' }, 401);
-      if (p === '/api/admin/brand' && m === 'GET') return json(this.brand);
-      if (p === '/api/admin/brand' && m === 'PUT') {
-        let brand; try { brand = cleanBrand(await body(), this.menu); } catch(e) { return json({error:e.message},400); }
-        await this.ctx.storage.put('brand',brand); this.brand=brand; this.push({type:'brand'}); return json(brand);
-      }
-      if (p === '/api/admin/brand-image' && m === 'POST') {
-        if (+req.headers.get('content-length') > 700000) return json({error:'이미지 용량이 너무 커요.'},413);
-        const b=await body(), data=b.data;
-        if(typeof data!=='string'||data.length>600000||!/^\/9j\/[A-Za-z0-9+/=]+$/.test(data)) return json({error:'JPEG 이미지 450KB 이하만 업로드할 수 있어요.'},400);
-        try { const v=atob(data); if(v.length<4||v.charCodeAt(0)!==255||v.charCodeAt(1)!==216||v.charCodeAt(v.length-2)!==255||v.charCodeAt(v.length-1)!==217) throw Error(); } catch(e) { return json({error:'올바른 JPEG가 아니에요.'},400); }
-        const id=crypto.randomUUID(); await this.ctx.storage.put('brand-image:'+id,data);
-        return json({url:'/api/brand-image/'+id},201);
-      }
       if (p === '/api/admin/menu' && m === 'PUT') {
         const b = await body();
         let menu; try { menu = this.cleanMenu(b.menu); } catch (e) { return json({ error: e.message }, 400); }

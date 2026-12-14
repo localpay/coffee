@@ -125,12 +125,10 @@ nav.bottom .cnt{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;he
 .login .ko{text-align:center;color:var(--goldink);font-size:13px;font-weight:600;letter-spacing:.3em;margin-top:2px}
 .login p{text-align:center;color:var(--mut);font-size:14px;margin:18px 0 32px}
 </style>
-<link rel="stylesheet" href="brand.css">
 </head>
 <body>
 <div id="app"></div>
 <script src="common.js"></script>
-<script src="brand-ui.js"></script>
 <script>
 const STEP = ['접수 대기', '접수', '제조 중', '픽업 대기'];
 const STATUS_TEXT = [
@@ -142,10 +140,6 @@ const STATUS_TEXT = [
 let S = { emp: localStorage.getItem('emp'), view: 'home', cat: '', q: '', cart: JSON.parse(sessionStorage.getItem('cart') || '[]'),
   orders: [], favs: [], menu: [], soldOut: {}, paused: false, wait: { cups: 0, minutes: 3 }, item: null, err: '', toast: '' };
 let toastT;
-let slide=0, autoPlay=!matchMedia('(prefers-reduced-motion: reduce)').matches, carouselTimer;
-S.brand={campaigns:[],photos:{}}; S.homeCat='';
-const campaigns=()=> (S.brand.campaigns||[]).filter(c=>campaignActive(c)).sort((a,b)=>b.priority-a.priority);
-const currentCampaign=()=>{const cs=campaigns();return cs.length?cs[slide%cs.length]:null;};
 const saveCart = () => sessionStorage.setItem('cart', JSON.stringify(S.cart));
 const cats = () => [...new Set(S.menu.filter(m => m.on).map(m => m.cat))];
 const mOf = id => S.menu.find(m => m.id === id);
@@ -155,7 +149,7 @@ const active = () => S.orders.filter(o => o.st < 4);
 function toast(t) { S.toast = t; clearTimeout(toastT); toastT = setTimeout(() => { S.toast = ''; render(); }, 2600); }
 
 async function load() {
-  try { const m = await api('/menu'); S.menu = m.menu; S.brand=m.brand||{campaigns:[],photos:{}}; S.soldOut = m.soldOut; S.paused = m.paused; S.wait = m.wait;
+  try { const m = await api('/menu'); S.menu = m.menu; S.soldOut = m.soldOut; S.paused = m.paused; S.wait = m.wait;
     if (!cats().includes(S.cat)) S.cat = cats()[0] || '';
     if (S.emp) [S.orders, S.favs] = await Promise.all([api('/orders?emp=' + S.emp), api('/favs?emp=' + S.emp)]); } catch (e) {}
   render();
@@ -163,7 +157,7 @@ async function load() {
 function upsert(o) { const i = S.orders.findIndex(x => x.id === o.id); if (i >= 0) S.orders[i] = o; else S.orders.unshift(o); }
 live(msg => {
   if (msg.type === 'config') { S.soldOut = msg.soldOut; S.paused = msg.paused; S.wait = msg.wait; }
-  if (msg.type === 'menu' || msg.type === 'brand') return load();
+  if (msg.type === 'menu') return load();
   if (msg.type === 'order' && msg.order.emp === S.emp) {
     const o = msg.order, prev = S.orders.find(x => x.id === o.id);
     upsert(o);
@@ -206,8 +200,8 @@ const stTime = (o, s) => { const h = o.hist.filter(x => x.st === s).pop(); retur
 // ---------- 화면 조각 ----------
 function navView() {
   const n = active().length;
-  const t = [['home', 'home', '홈'], ['menu', 'cup', '메뉴'], ['cart', 'bag', '주문하기'], ['orders', 'receipt', '주문현황'], ['fav', 'star', '나만의 메뉴']];
-  return `<nav class="bottom"><div class="in">${t.map(([v, ic, l]) => `<button class="${S.view === v ? 'on' : ''} ${v==='cart'?'order-nav':''}" data-act="go" data-v="${v}">${svg(ic, 22, S.view === v ? 1.8 : 1.6)}${l}${v === 'orders' && n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</div></nav>`;
+  const t = [['home', 'home', '홈'], ['menu', 'cup', '메뉴'], ['fav', 'star', '나만의 메뉴'], ['orders', 'receipt', '주문']];
+  return `<nav class="bottom"><div class="in">${t.map(([v, ic, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="go" data-v="${v}">${svg(ic, 22, S.view === v ? 1.8 : 1.6)}${l}${v === 'orders' && n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</div></nav>`;
 }
 function floatCart() {
   if (!cartN()) return '';
@@ -237,33 +231,32 @@ function loginView() {
   <button class="btn" style="margin-top:14px" data-act="login">시작하기</button>
   <p style="margin-top:18px;font-size:12px">결제는 음료를 받을 때 카운터에서 해요</p></div>`;
 }
-function brandHeader(){
- const links=[['home','홈'],['menu','메뉴'],['cart','사이렌오더'],['fav','나만의 메뉴'],['orders','주문현황']];
- return `<header class="brand-header"><a class="wordmark" href="#" data-act="go" data-v="home">ETTE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${links.map(([v,t])=>`<button class="${S.view===v?'on':''}" data-act="go" data-v="${v}">${t}${v==='cart'&&cartN()?` (${cartN()})`:''}</button>`).join('')}</nav><div class="brand-tools"><button aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',20)}</button><button aria-label="주문 알림" data-act="perm">${svg('bell',20)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label" style="font-size:12px">${esc(S.emp)}님</span><button aria-label="로그아웃" data-act="logout">${svg('logout',20)}</button></div></header>`;
+function homeView() {
+  const a = active(), ask = 'Notification' in window && Notification.permission === 'default';
+  return `<div class="top"><div class="brand">ETTE<small>에떼</small></div>
+  <div style="display:flex;gap:8px"><button class="icon-btn" aria-label="${ask ? '알림 켜기' : '알림'}" data-act="perm">${svg('bell', 20)}${ask ? '<span class="dot"></span>' : ''}</button>
+  <button class="icon-btn" aria-label="로그아웃" data-act="logout">${svg('logout', 20)}</button></div></div>
+  <h1 class="title" style="margin-top:8px">${greet()},<br>${esc(S.emp)}님</h1>
+  <p class="sub" style="${S.paused ? 'color:#A33A22' : ''}">${waitText()}</p>
+  ${a.length ? liveCard(a[0]) : ''}
+  <div class="sec"><div class="sec-h"><h2>나만의 메뉴</h2>${S.favs.length ? '<button data-act="go" data-v="fav">전체 보기</button>' : ''}</div>
+  ${S.favs.length ? `<div class="favs">${S.favs.map(favCard).join('')}</div>` :
+    `<div class="card" style="padding:18px;font-size:14px;color:var(--mut);line-height:1.6">자주 마시는 메뉴를 옵션까지 저장하면 여기서 한 번에 주문할 수 있어요. 메뉴에서 ${svg('star', 14)} 버튼을 눌러 보세요.</div>`}</div>
+  <div class="sec"><div class="sec-h"><h2>카테고리</h2></div>
+  <div class="cats">${cats().map(c => `<button data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
+  ${floatCart()}`;
 }
-function productCard(m,tag='',season=''){
- const out=S.soldOut[m.id], temp=m.opts.find(g=>g.choices.some(c=>c.n==='HOT')&&g.choices.some(c=>c.n==='ICE'));const sel=season&&temp?{[temp.name]:[['winter','christmas','newyear','seollal','autumn','chuseok'].includes(season)?'HOT':'ICE']}:{};return `<button class="product-card" ${out?'disabled':`data-act="open" data-id="${m.id}" data-season="${esc(season)}"`}><span class="product-art"><img src="${esc(productPhoto(m,sel,S.brand))}" alt="" loading="lazy">${out||tag?`<span class="product-tag">${out?'품절':esc(tag)}</span>`:''}</span><span class="product-caption"><strong>${esc(m.name)}</strong><small>${esc(m.cat)}</small><b>${fromPrice(m)}</b></span></button>`;
-}
-function heroView(){
- const cs=campaigns(),c=currentCampaign();if(!c)return bannerMarkup({theme:'winter',label:'ETTE COFFEE & DAILY',title:'일상에 특별한 한 잔',desc:'정성껏 준비한 커피와 함께하세요.',image:'/brand/latte-hot.webp'},'',`<button class="season-cta" data-act="go" data-v="menu">메뉴 보기 ›</button>`);
- const m=mOf(c.menuId),ok=m&&m.on&&!S.soldOut[m.id];
- const controls=cs.length>1?`<div class="hero-controls"><button aria-label="이전 프로모션" data-act="slide" data-d="-1">‹</button><div class="hero-dots">${cs.map((x,i)=>`<button aria-label="${esc(x.label)}" class="${i===slide%cs.length?'on':''}" data-act="slideTo" data-i="${i}"></button>`).join('')}</div><button aria-label="다음 프로모션" data-act="slide" data-d="1">›</button><button aria-label="${autoPlay?'자동 전환 정지':'자동 전환 재생'}" data-act="auto">${autoPlay?'Ⅱ':'▷'}</button></div>`:'';
- return bannerMarkup(c,controls,`<button class="season-cta" ${ok?`data-act="open" data-id="${m.id}" data-season="${esc(c.theme)}"`:'data-act="go" data-v="menu"'}>${esc(ok?c.cta:'메뉴 보기')} <span>›</span></button>`);
-}
-function homeView(){
- const a=active(), c=currentCampaign();let all=S.menu.filter(m=>m.on), recommended=[];
- for(const id of [c?.menuId,2,34,42,1,9,10,29,36,5]){const m=all.find(x=>x.id===id);if(m&&!recommended.includes(m))recommended.push(m);}
- if(S.homeCat)recommended=all.filter(m=>m.cat===S.homeCat);
- const qlinks=[['menu','cup','사이렌오더','빠르게 주문하기'],['fav','star','나만의 메뉴','즐겨찾는 메뉴'],['orders','receipt','주문현황',a.length?`진행 중 ${a.length}건`:'내 주문 확인']];
- return `<div class="home-welcome"><div><h1>${esc(S.emp)}님, ${greet()}</h1><p>${esc(waitText())}</p></div><span class="edition">THE SEASONAL EDIT</span></div><div id="hero-slot">${heroView()}</div>
- <div class="home-columns"><main class="home-main"><div class="quick-strip">${qlinks.map(([v,ic,t,d])=>`<button data-act="go" data-v="${v}">${svg(ic,28,1.5)}<span><strong>${t}</strong><small>${d}</small></span></button>`).join('')}</div>
- <div class="section-title"><div><span class="overline">CURATED FOR YOU</span><h2>이번 시즌 추천 메뉴</h2></div><button data-act="go" data-v="menu">전체 보기 ›</button></div><div class="filter-chips"><button class="${!S.homeCat?'on':''}" data-act="homeCat" data-c="">추천</button>${cats().map(x=>`<button class="${S.homeCat===x?'on':''}" data-act="homeCat" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="catalog-grid">${recommended.slice(0,S.homeCat?8:4).map((m,i)=>productCard(m,!S.homeCat&&i===0?'SEASON PICK':'',!S.homeCat&&i===0?c?.theme||'':'')).join('')}</div>
- <div class="section-title"><div><span class="overline">YOUR DAILY FAVORITES</span><h2>에떼의 데일리 추천</h2></div><button data-act="go" data-v="menu">더 보기 ›</button></div><div class="catalog-grid">${all.filter(m=>[1,2,9,42].includes(m.id)).map(m=>productCard(m)).join('')}</div><p class="brand-note">상품 이미지는 연출 예시이며 실제 제공 모습과 다를 수 있습니다.</p></main>
- <aside class="home-side"><div class="side-card"><h3>지금 주문하면</h3><span class="wait-num">${S.paused?'접수 중지':`약 ${S.wait.minutes}분`}</span><p>${S.paused?'잠시 후 다시 이용해 주세요.':'픽업 시 카운터에서 결제해 주세요.'}</p></div><div class="side-card"><h3>주문현황</h3>${a.length?liveCard(a[0]):'<p>현재 진행 중인 주문이 없어요.</p>'}<button data-act="go" data-v="orders">주문 내역 보기 ›</button></div><div class="side-card"><h3>나만의 메뉴</h3>${S.favs.length?`<div class="favs">${S.favs.slice(0,2).map(favCard).join('')}</div>`:'<p>즐겨 마시는 음료를 저장하고 빠르게 다시 주문하세요.</p>'}<button data-act="go" data-v="fav">나만의 메뉴 보기 ›</button></div><div class="side-card"><h3>${esc(c?.label||'ETTE DAILY')}</h3><p>${esc(c?.desc||'한 잔의 여유를 만나보세요.')}</p></div></aside></div><footer class="home-foot">ETTE · COFFEE &amp; DAILY</footer>${floatCart()}`;
-}
-function menuView(){
- const q=S.q.trim(),list=S.menu.filter(m=>m.on&&(q?m.name.includes(q):m.cat===S.cat));
- return `<div class="menu-top"><div class="top"><h1 class="title">전체 메뉴</h1><span class="pill ${S.paused?'warn':''}">${S.paused?'주문 접수 중지':`예상 대기 약 ${S.wait.minutes}분`}</span></div><label class="search">${svg('search',18)}<input id="q" aria-label="메뉴 검색" placeholder="메뉴 이름으로 찾기" value="${esc(S.q)}"></label></div>${q?'':`<div class="filter-chips">${cats().map(c=>`<button class="${c===S.cat?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}<div class="catalog-grid all">${list.map(m=>productCard(m)).join('')}</div>${list.length?'':'<div class="empty">찾는 메뉴가 없어요</div>'}<p class="brand-note">상품 이미지는 연출 예시입니다.</p>${floatCart()}`;
+function menuView() {
+  const q = S.q.trim(), list = S.menu.filter(m => m.on && (q ? m.name.includes(q) : m.cat === S.cat));
+  return `<div class="top"><h1 class="title" style="font-size:26px">메뉴</h1><span class="pill ${S.paused ? 'warn' : ''}">${S.paused ? '주문 접수 중지' : `예상 대기 약 ${S.wait.minutes}분`}</span></div>
+  <label class="search">${svg('search', 18, 1.7)}<input id="q" aria-label="메뉴 검색" placeholder="메뉴 이름으로 찾기" value="${esc(S.q)}"></label>
+  ${q ? '' : `<div class="tabs">${cats().map(c => `<button class="${c === S.cat ? 'on' : ''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
+  <div>${list.length ? list.map(m => { const out = S.soldOut[m.id];
+    return `<button class="row ${out ? 'out' : ''}" ${out ? 'disabled' : `data-act="open" data-id="${m.id}"`}>
+    <div class="circ" style="width:60px;height:60px;background:${catTint(m.cat)}">${catIcon(m.cat, 26, 1.4)}</div>
+    <div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div>${descOf(m) ? `<div class="ds">${esc(descOf(m))}</div>` : ''}<div class="pr">${fromPrice(m)}</div></div>
+    ${out ? '<span class="tag">품절</span>' : ''}</button>`; }).join('') : '<div class="empty">찾는 메뉴가 없어요</div>'}</div>
+  <div style="height:${cartN() ? 72 : 0}px"></div>${floatCart()}`;
 }
 function itemView() {
   const { id, sel, qty } = S.item, m = mOf(id);
@@ -275,7 +268,7 @@ function itemView() {
         return `<button class="opt wide ${on ? 'on' : ''}" aria-pressed="${on}" data-act="opt" data-g="${esc(g.name)}" data-c="${esc(c.n)}">${esc(c.n)}<small>${c.p ? (c.p > 0 ? '+' : '') + won(c.p) : '무료'}</small></button>`; }).join('')}</div></div>`;
   return `<div class="page"><div class="wrap">
   <div class="hero" style="background:${catTint(m.cat)}"><button class="back" aria-label="뒤로" data-act="close">${svg('back', 20, 1.8)}</button>
-  <img class="detail-photo" src="${esc(productPhoto(m,sel,S.brand))}" alt="${esc(m.name)} 연출 이미지"></div>
+  <div class="circ" style="width:156px;height:156px;background:rgba(255,255,255,.55)">${catIcon(m.cat, 84, .9)}</div></div>
   <div class="body"><div><div class="eyebrow">${esc(m.cat)}</div>
   <h1 class="serif" style="margin:4px 0 0;font-size:26px;font-weight:600">${esc(m.name)}</h1>
   <div class="muted" style="font-size:14px;margin-top:2px">${priceLine(m)}</div></div>
@@ -341,14 +334,11 @@ function favView() {
 }
 function render() {
   const a = $('#app');
-  if (!S.emp) { clearTimeout(carouselTimer); a.innerHTML = loginView(); document.body.style.background = ''; return; }
+  if (!S.emp) { a.innerHTML = loginView(); document.body.style.background = ''; return; }
   const keep = document.activeElement && document.activeElement.id === 'q';
-  const pickup=$('#pk')?.value,memo=$('#memo')?.value;
   const v = { home: homeView, menu: menuView, cart: cartView, orders: ordersView, fav: favView }[S.view] || homeView;
-  a.innerHTML = `${brandHeader()}<div class="app">${v()}</div>${S.view === 'cart' ? '' : navView()}${S.item ? itemView() : ''}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
-  if (keep && $('#q')) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
-  if(pickup&&$('#pk')) $('#pk').value=pickup; if(memo!=null&&$('#memo')) $('#memo').value=memo;
-  restartCarousel();
+  a.innerHTML = `<div class="app">${v()}</div>${S.view === 'cart' ? '' : navView()}${S.item ? itemView() : ''}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
+  if (keep) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 async function patch(id, status) {
   try { upsert(await api('/orders/' + id, { method: 'PATCH', body: { status, emp: S.emp } })); } catch (e) { toast(e.message); }
@@ -373,10 +363,8 @@ document.addEventListener('click', async e => {
     else if (act === 'perm') { if ('Notification' in window && Notification.permission === 'default') { await Notification.requestPermission(); toast(Notification.permission === 'granted' ? '주문 알림을 켰어요' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요'); }
       else toast('Notification' in window && Notification.permission === 'granted' ? '주문 알림이 켜져 있어요' : '이 브라우저에서는 알림을 쓸 수 없어요'); }
     else if (act === 'go') { S.view = d.v; S.err = ''; }
-    else if(act==='homeCat'){S.homeCat=d.c;}
-    else if(act==='slide'||act==='slideTo'||act==='auto'){const n=campaigns().length;if(act==='auto')autoPlay=!autoPlay;else if(n)slide=act==='slideTo'?+d.i:(slide+n+ +d.d)%n; updateHero();return;}
     else if (act === 'cat') { S.cat = d.c; S.q = ''; S.view = 'menu'; }
-    else if (act === 'open') { const m = mOf(+d.id); if(!m||!m.on||S.soldOut[m.id])return; S.item = { id: m.id, sel: defaultSel(m), qty: 1 }; const temp=m.opts.find(g=>g.choices.some(c=>c.n==='HOT')&&g.choices.some(c=>c.n==='ICE')); if(temp&&d.season)S.item.sel[temp.name]=[['winter','christmas','newyear','seollal','autumn','chuseok'].includes(d.season)?'HOT':'ICE']; S.err = ''; }
+    else if (act === 'open') { const m = mOf(+d.id); S.item = { id: m.id, sel: defaultSel(m), qty: 1 }; S.err = ''; }
     else if (act === 'close') { S.item = null; S.err = ''; }
     else if (act === 'opt') {
       const g = mOf(S.item.id).opts.find(x => x.name === d.g), cur = selOf(g, S.item.sel);
@@ -413,10 +401,6 @@ document.addEventListener('click', async e => {
   if (S.view !== prevView) window.scrollTo(0, 0);
   render();
 });
-function restartCarousel(){clearTimeout(carouselTimer);if(autoPlay&&!document.hidden&&S.emp&&S.view==='home'&&!S.item&&campaigns().length>1)carouselTimer=setTimeout(()=>{slide=(slide+1)%campaigns().length;updateHero();},8000);}
-function updateHero(){if(S.view==='home'&&!S.item){render();}else restartCarousel();}
-let touchX=0;document.addEventListener('touchstart',e=>{if(e.target.closest('#hero-slot'))touchX=e.changedTouches[0].clientX;else touchX=0;},{passive:true});document.addEventListener('touchend',e=>{if(touchX&&e.target.closest('#hero-slot')&&Math.abs(e.changedTouches[0].clientX-touchX)>50){const n=campaigns().length;if(n){slide=(slide+n+(e.changedTouches[0].clientX<touchX?1:-1))%n;updateHero();}}touchX=0;},{passive:true});
-document.addEventListener('visibilitychange',restartCarousel);
 load();
 </script>
 </body>

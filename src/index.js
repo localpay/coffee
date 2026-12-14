@@ -8,6 +8,7 @@ export default {
       return env.HUB.get(env.HUB.idFromName('main')).fetch(req); // 주문 허브는 하나만 사용
     }
     if (u.pathname === '/barista') u.pathname = '/barista.html';
+    if (u.pathname === '/admin') u.pathname = '/admin.html';
     return env.ASSETS.fetch(new Request(u, req));
   },
 };
