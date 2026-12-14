@@ -67,6 +67,7 @@ header{position:sticky;top:0;z-index:10;min-height:76px;background:var(--g);colo
 </style>
 <style>
 :root{--g:#16482f;--g2:#0b2b21;--bg:#f5f3ec;--gold:#dfc18e}header{background:#0b2b21;box-shadow:0 5px 18px #09251b16;padding:16px 26px}.brand{font-family:Georgia,serif;letter-spacing:.1em;color:#e4c594;font-size:27px}.brand small{letter-spacing:0;color:#f1e9d9}.board{gap:14px}.col{background:#eeeae1;padding:13px;border:1px solid #e4ddd0;border-radius:16px}.col-h{padding:3px 3px 8px}.o{box-shadow:0 4px 14px #283c2510;border-radius:13px}.o .no{font-family:Georgia,serif}.act{border-radius:9px}.soldout{background:#fffdf9}.hb{border-radius:9px}.chip{background:#fffdf9}.login{background:#fffdf9;border-radius:20px;margin:12vh auto;padding:32px;box-shadow:0 10px 40px #19332516}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.alert-status{padding:10px 24px;background:#e4eee5;color:#174b34;font-size:13px;font-weight:700;border-bottom:1px solid #c5d9ca}.o.new{border:2px solid #b87824;background:#fffaf0}
 </style><link rel="manifest" href="/barista.webmanifest">
 <link rel="apple-touch-icon" href="/icons/barista-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,7 +76,7 @@ header{position:sticky;top:0;z-index:10;min-height:76px;background:var(--g);colo
 </head>
 <body data-pwa-role="barista">
 <div id="app"></div>
-<script src="common.js?v=53"></script>
+<script src="common.js?v=55"></script>
 <script>
 // 바리스타 열 = 고객 화면 상태와 1:1 대응
 const COL = ['접수 대기', '접수 완료', '제조 중', '픽업 대기'];
@@ -85,23 +86,52 @@ let S = { pin: sessionStorage.getItem('pin'), orders: [], menu: [], soldOut: {},
   sound: true, vibration: true, showOut: false, err: '', now: Date.now(), fresh: new Set() };
 const H = () => ({ 'x-pin': S.pin });
 
+// WebSocket plus periodic reconciliation: missed events cannot silently remove waiting orders.
+let revision = 0, loading = false, reloadNeeded = false, lastRing = 0;
+let pending = new Set(), syncError = '', lastSync = 0;
+function ringWaiting(force = false) {
+  if (!S.pin || !pending.size || (!force && Date.now()-lastRing < 20000)) return;
+  if (!S.sound && !S.vibration) return;
+  const r = orderAlert('newOrder', {sound:S.sound, vibration:S.vibration});
+  if (r.playing || r.vibrating) lastRing = Date.now();
+}
+function reconcileOrders(list) {
+  const next = new Set(list.filter(o=>o.st===0).map(o=>o.id));
+  const added = [...next].filter(id=>!pending.has(id));
+  S.orders = list; pending = next; S.fresh = new Set(next);
+  if (!pending.size) { if (lastRing) stopOrderAlert(); lastRing=0; }
+  else if (added.length) ringWaiting();
+}
 async function load() {
-  try { const m = await api('/menu'); S.menu = m.menu; S.soldOut = m.soldOut; S.paused = m.paused; S.wait = m.wait;
-    if (S.pin) S.orders = await api('/orders?scope=active', { headers: H() }); S.err = ''; }
-  catch (e) { if (S.pin) { S.err = e.message; S.pin = null; sessionStorage.removeItem('pin'); } }
-  render();
+  if (loading) { reloadNeeded=true; return; }
+  loading=true;
+  const pin=S.pin, rev=revision;
+  try {
+    const m=await api('/menu');
+    const orders=pin?await api('/orders?scope=active',{headers:{'x-pin':pin}}):[];
+    if (pin!==S.pin) { reloadNeeded=true; return; }
+    if (rev!==revision) { reloadNeeded=true; return; }
+    S.menu=m.menu; S.soldOut=m.soldOut; S.paused=m.paused; S.wait=m.wait;
+    reconcileOrders(orders); S.err=''; syncError=''; lastSync=Date.now();
+  } catch(e) {
+    if(pin!==S.pin)return;
+    if(e.message==='PIN이 올바르지 않아요.') { S.err=e.message; S.pin=null; sessionStorage.removeItem('pin'); reconcileOrders([]); stopOrderAlert(); }
+    else {syncError='연결 확인 필요 · 자동 재시도 중'; if(!lastSync) S.err=e.message;}
+  } finally { loading=false; render(); if(reloadNeeded){reloadNeeded=false; void load();} }
 }
 live(msg => {
-  if (msg.type === 'config') { S.soldOut = msg.soldOut; S.paused = msg.paused; S.wait = msg.wait; }
-  if (msg.type === 'menu') return load();
-  if (msg.type === 'order' && S.pin) {
-    const o = msg.order, i = S.orders.findIndex(x => x.id === o.id);
-    if (o.st >= 4) { if (i >= 0) S.orders.splice(i, 1); }
-    else if (i >= 0) S.orders[i] = o;
-    else { S.orders.push(o); S.fresh.add(o.id); setTimeout(() => { S.fresh.delete(o.id); render(); }, 4000); orderAlert('newOrder', {sound:S.sound, vibration:S.vibration}); }
+  if (msg.type==='config') { S.soldOut=msg.soldOut; S.paused=msg.paused; S.wait=msg.wait; revision++; }
+  if (msg.type==='menu') {revision++; return load();}
+  if (msg.type==='order' && S.pin) {
+    revision++;
+    const o=msg.order, list=S.orders.filter(x=>x.id!==o.id);
+    if(o.st<4)list.push(o);
+    reconcileOrders(list);
   }
   render();
-}, load);
+},load);
+setInterval(()=>{if(S.pin)void load();},8000);
+setInterval(()=>{if(S.pin&&pending.size){ringWaiting();render();}},5000);
 
 function due(o) { if (o.pickup === 'now') return o.at + 10 * 60000; const [h, m] = o.pickup.split(':'); const d = new Date(o.at); d.setHours(+h, +m, 0, 0); return d.getTime(); }
 function card(o) {
@@ -146,20 +176,21 @@ function render() {
   <button class="hb" data-a="toggleOut">품절 관리${outN ? ' · ' + outN : ''}</button>
   <button class="hb ${S.paused ? 'danger' : 'solid'}" data-a="pause">${S.paused ? '주문 접수 재개' : '주문 접수 일시중지'}</button></div></header>
   ${S.paused ? '<div class="paused">신규 주문 접수가 중지된 상태예요. 고객 화면에서 주문할 수 없어요.</div>' : ''}
+  <div class="alert-status" role="status">${syncError?esc(syncError)+' · ':''}${S.sound?(alertAudio?.state==='running'?'알림음 준비 완료':'알림음 활성화 필요: 알림 테스트를 눌러 주세요'):'알림음 꺼짐'}${pending.size?` · 접수 대기 ${pending.size}건 · 접수 전까지 20초 간격으로 재알림`:''}</div>
   ${soldOutPanel()}<div class="board">${cols}</div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, o = S.orders.find(x => x.id == b.dataset.id);
   try {
-    if (a === 'login') { S.pin = $('#pin').value; sessionStorage.setItem('pin', S.pin); await load(); return; }
-    if (a === 'next') await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: o.st + 1 } });
+    if (a === 'login') { void unlockAlertAudio(); S.pin = $('#pin').value; sessionStorage.setItem('pin', S.pin); await load(); return; }
+    if (a === 'next') { const updated=await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: o.st + 1 } }); if(updated.id===o.id){revision++;reconcileOrders([...S.orders.filter(x=>x.id!==o.id),...(updated.st<4?[updated]:[])]);} }
     else if (a === 'cancel') { if (confirm(`주문번호 ${o.no}을(를) ${o.st === 3 ? '미수령으로 ' : ''}취소할까요?`)) await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: 5 } }); }
     else if (a === 'out') await api('/soldout', { method: 'POST', headers: H(), body: { id: +b.dataset.id, soldOut: !S.soldOut[b.dataset.id] } });
     else if (a === 'pause') await api('/pause', { method: 'POST', headers: H(), body: { paused: !S.paused } });
-    else if (a === 'sound') { S.sound = !S.sound; stopOrderAlert(); if (S.sound) { await unlockAlertAudio(); orderAlert('newOrder', {vibration:false}); } }
+    else if (a === 'sound') { S.sound = !S.sound; stopOrderAlert(); if (S.sound) { await unlockAlertAudio(); orderAlert('newOrder', {vibration:false}); lastRing=Date.now(); } }
     else if (a === 'vibration') { S.vibration = !S.vibration; if (S.vibration) orderAlert('newOrder', {sound:false}); else { try { navigator.vibrate(0); } catch (_) {} } }
-    else if (a === 'testAlert') { await unlockAlertAudio(); const r = orderAlert('newOrder', {preview:true, sound:S.sound, vibration:S.vibration}); if (!r.playing && !r.vibrating) alert('알림이 꺼져 있거나 이 기기에서 재생할 수 없습니다. 알림 설정과 기기 볼륨을 확인하세요.'); }
+    else if (a === 'testAlert') { await unlockAlertAudio(); const r = orderAlert('newOrder', {preview:true, sound:S.sound, vibration:S.vibration}); if(r.playing||r.vibrating)lastRing=Date.now(); if (!r.playing && !r.vibrating) alert('알림이 꺼져 있거나 이 기기에서 재생할 수 없습니다. 알림 설정과 기기 볼륨을 확인하세요.'); }
     else if (a === 'toggleOut') S.showOut = !S.showOut;
   } catch (x) { alert(x.message); }
   render();

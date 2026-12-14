@@ -61,7 +61,7 @@ function live(onMsg, onOpen) {
 const ALERTS = {
   accepted: { notes: [659, 784, 988, 784, 988], step: .38, tone: .30, vibrate: [280, 150, 280, 150, 500] },
   pickup: { notes: [784, 988, 1175, 988, 784, 988, 1175, 1319], step: .48, tone: .39, vibrate: [500, 180, 500, 180, 700, 250, 500, 180, 700] },
-  newOrder: { notes: [880, 1175, 880, 1175, 988, 1319, 988, 1319, 880, 1175], step: .50, tone: .41, vibrate: [650, 180, 650, 180, 650, 250, 650, 180, 850] },
+  newOrder: { notes: [880, 1320, 1047, 0, 880, 1320, 1047, 0, 988, 1480, 1175, 0, 880, 1320, 1568], step: .48, tone: .39, vibrate: [650,180,650,180,650,350,650,180,650,180,850] },
   cancelled: { notes: [784, 587, 440, 587, 440], step: .40, tone: .31, vibrate: [400, 180, 400, 180, 400] }
 };
 let alertAudio, alertEnd = 0, alertNodes = new Set();
@@ -92,20 +92,22 @@ function orderAlert(kind, {sound=true, vibration=true, preview=false} = {}) {
     if (sound && c && c.state === 'running') {
       // 연속 주문은 겹치지 않도록 예약하고, 폭주할 경우 이미 진행 중인 알림으로 알립니다.
       const start = Math.max(c.currentTime + .025, alertEnd);
-      if (start - c.currentTime < 5.5) {
+      if (start - c.currentTime < 8) {
         p.notes.forEach((freq, k) => {
+          if (!freq) return;
           const at = start + k * p.step, end = at + p.tone;
           const o = c.createOscillator(), g = c.createGain();
           o.type = 'triangle'; o.frequency.value = freq;
-          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.26, at+.025);
-          g.gain.setValueAtTime(.19, end-.08); g.gain.linearRampToValueAtTime(0, end);
+          const level = kind === 'newOrder' ? .48 : .26;
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(level, at+.025);
+          g.gain.setValueAtTime(level*.73, end-.08); g.gain.linearRampToValueAtTime(0, end);
           o.connect(g); g.connect(c.destination); alertNodes.add(o);
           o.onended = () => { alertNodes.delete(o); o.disconnect(); g.disconnect(); };
           o.start(at); o.stop(end+.01);
         });
         alertEnd = start + p.notes.length * p.step + .12;
+        playing = true;
       }
-      playing = true;
     }
   } catch (_) {}
   return {playing, vibrating};
