@@ -1,0 +1,57 @@
+DEETE 5.8 — 부분 이미지 업데이트
+새로 제작한 사진 11개, 기존 일치 대표 사진 8개 연결. 총 19개 옵션 이미지. 나머지는 사진 준비 중 표시. 실제 제조 레시피 및 매장 촬영본 미확인. 관리자 등록 이미지는 우선 유지.
+{
+  "아메리카노": {
+    "hot": "/brand/products/01-hot.webp",
+    "ice": "/brand/americano-ice.webp"
+  },
+  "카페라떼": {
+    "hot": "/brand/products/02-hot.webp",
+    "ice": "/brand/latte-ice.webp"
+  },
+  "에스프레소": {
+    "default": "/brand/products/03-default.webp"
+  },
+  "카푸치노": {
+    "hot": "/brand/products/04-hot.webp"
+  },
+  "카페모카": {
+    "hot": "/brand/products/05-hot.webp"
+  },
+  "카라멜모카": {
+    "hot": "/brand/products/06-hot.webp"
+  },
+  "모카치노": {
+    "hot": "/brand/products/07-hot.webp"
+  },
+  "카라멜 마끼야또": {
+    "ice": "/brand/products/08-ice.webp"
+  },
+  "바닐라라떼": {
+    "hot": "/brand/products/09-hot.webp"
+  },
+  "카라멜라떼": {
+    "hot": "/brand/products/10-hot.webp"
+  },
+  "비엔나라떼": {
+    "hot": "/brand/products/11-hot.webp"
+  },
+  "녹차라떼": {
+    "ice": "/brand/matcha.webp"
+  },
+  "모카프라푸치노": {
+    "default": "/brand/frappe.webp"
+  },
+  "딸기스무디": {
+    "default": "/brand/strawberry.webp"
+  },
+  "수제 레몬에이드": {
+    "default": "/brand/lemon.webp"
+  },
+  "허니브래드": {
+    "default": "/brand/toast.webp"
+  },
+  "젤라또&와플": {
+    "default": "/brand/waffle.webp"
+  }
+}
