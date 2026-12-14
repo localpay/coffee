@@ -136,7 +136,8 @@ setInterval(()=>{if(S.pin&&pending.size){ringWaiting();render();}},5000);
 function due(o) { if (o.pickup === 'now') return o.at + 10 * 60000; const [h, m] = o.pickup.split(':'); const d = new Date(o.at); d.setHours(+h, +m, 0, 0); return d.getTime(); }
 function card(o) {
   const late = o.st < 3 && S.now > due(o), mins = Math.floor((S.now - o.at) / 60000), cups = o.items.reduce((a, i) => a + i.qty, 0);
-  const called = o.st === 3 ? Math.floor((S.now - o.hist[o.hist.length - 1].at) / 60000) : 0;
+  const readyAt = o.hist?.[o.hist.length-1]?.at;
+  const called = o.st === 3 ? Math.max(0,Math.floor((Date.now()-readyAt)/60000)) : 0;
   const tag = o.st === 3 ? `호출 ${called}분 경과` : late ? '픽업 지연' : o.pickup === 'now' ? '바로 픽업' : o.pickup + ' 픽업';
   return `<article class="o ${late || called >= 20 ? 'late' : ''} ${S.fresh.has(o.id) ? 'new' : ''}">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="no">${esc(o.no)}</div>
@@ -145,6 +146,7 @@ function card(o) {
   ${o.items.map(i => `<div class="it"><div class="n">${esc(i.name)} <span>×${i.qty}</span></div>
   ${(i.opts || []).length ? `<div class="ops">${i.opts.map(x => `<span class="op ${plain.has(x) ? 'plain' : ''}">${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('')}
   ${o.memo ? `<div class="memo"><b>요청</b> ${esc(o.memo)}</div>` : ''}
+  ${o.st===3?`<div style="margin:10px 0;padding:10px;background:#f7f1df;border-radius:10px;font-size:12px;color:#644c29">${called>=3?`<b>미수령 ${called}분 경과</b><br><button class="ghost" style="margin-top:6px;width:100%;font-weight:700" data-a="contact" data-id="${o.id}">주문자 전화번호 확인</button>`:`제조 완료 후 3분이 지나면 연락처 확인 가능`}</div>`:''}
   <div class="ft"><span class="pay">현장 결제 <b>${won(o.total)}</b></span>
   <span style="display:flex;gap:6px">${o.st < 2 || o.st === 3 ? `<button class="ghost" data-a="cancel" data-id="${o.id}">${o.st === 3 ? '미수령' : '취소'}</button>` : ''}
   <button class="act" data-a="next" data-id="${o.id}">${BTN[o.st]}</button></span></div></article>`;
@@ -184,7 +186,8 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, o = S.orders.find(x => x.id == b.dataset.id);
   try {
     if (a === 'login') { void unlockAlertAudio(); S.pin = $('#pin').value; sessionStorage.setItem('pin', S.pin); await load(); return; }
-    if (a === 'next') { const updated=await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: o.st + 1 } }); if(updated.id===o.id){revision++;reconcileOrders([...S.orders.filter(x=>x.id!==o.id),...(updated.st<4?[updated]:[])]);} }
+    if (a === 'contact' && o) { const r=await api('/orders/'+o.id+'/contact',{headers:H()}); alert('주문 '+o.no+' · 미수령 연락용\n'+r.phone.replace(/^(010)(\d{4})(\d{4})$/,'$1-$2-$3')); }
+    else if (a === 'next') { const updated=await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: o.st + 1 } }); if(updated.id===o.id){revision++;reconcileOrders([...S.orders.filter(x=>x.id!==o.id),...(updated.st<4?[updated]:[])]);} }
     else if (a === 'cancel') { if (confirm(`주문번호 ${o.no}을(를) ${o.st === 3 ? '미수령으로 ' : ''}취소할까요?`)) await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: 5 } }); }
     else if (a === 'out') await api('/soldout', { method: 'POST', headers: H(), body: { id: +b.dataset.id, soldOut: !S.soldOut[b.dataset.id] } });
     else if (a === 'pause') await api('/pause', { method: 'POST', headers: H(), body: { paused: !S.paused } });
@@ -196,7 +199,7 @@ document.addEventListener('click', async e => {
   render();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-a=login]').click(); });
-setInterval(() => { S.now = Date.now(); if (S.pin) render(); }, 30000);
+setInterval(() => { S.now = Date.now(); if (S.pin) render(); }, 1000);
 load();
 </script>
 <script src="/pwa.js?v=54"></script>

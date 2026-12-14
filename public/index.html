@@ -147,6 +147,11 @@ const STATUS_TEXT = [
 ];
 let S = { emp: localStorage.getItem('emp'), view: 'home', cat: '', q: '', cart: JSON.parse(sessionStorage.getItem('cart') || '[]'),
   orders: [], favs: [], menu: [], soldOut: {}, paused: false, wait: { cups: 0, minutes: 3 }, item: null, err: '', toast: '' };
+const validPhone = v => /^010\d{8}$/.test(v || '');
+const contactKey = emp => 'deete-contact-v56:' + emp;
+function readContact(emp) { try { return localStorage.getItem(contactKey(emp)) || ''; } catch (_) { return ''; } }
+S.phone = S.emp ? readContact(S.emp) : '';
+let loginDraft = {emp:S.emp||'',phone:'',consent:false};
 let toastT;
 let slide=0, autoPlay=!matchMedia('(prefers-reduced-motion: reduce)').matches, carouselTimer;
 S.brand={campaigns:[],photos:{}}; S.homeCat=''; S.drawer=false; S.savingFav=false;
@@ -238,7 +243,10 @@ function favCard(f, k) {
 function loginView() {
   return `<div class="login"><div class="mark">DEETE</div><div class="ko">디에떼</div>
   <p>사번으로 로그인하고<br>줄 서지 않고 주문하세요</p>
-  <label class="field" style="margin:0"><b>사번</b><input id="eid" inputmode="numeric" maxlength="8" placeholder="숫자 6~8자리" autocomplete="username"></label>
+  <label class="field" style="margin:0"><b>사번</b><input id="eid" inputmode="numeric" maxlength="8" placeholder="숫자 6~8자리" autocomplete="username" value="${esc(loginDraft.emp)}"></label>
+  <label class="field"><b>휴대전화번호 (필수)</b><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="13" placeholder="010-1234-5678" value="${esc(loginDraft.phone)}"></label>
+  <div style="font-size:12px;color:var(--mut);line-height:1.7;margin:12px 0">미수령 음료 연락 목적으로만 사용합니다. 제조 완료 3분 이후 바리스타에게만 공개되며, 주문별 서버 연락처는 수령·취소 시 삭제됩니다. 이 기기에 번호를 저장합니다. 미동의 시 주문할 수 없습니다.</div>
+  <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="contactConsent" ${loginDraft.consent?'checked':''}> 연락처 수집·이용에 동의합니다 (필수)</label>
   ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
   <button class="btn" style="margin-top:14px" data-act="login">시작하기</button>
   <button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><p style="margin-top:18px;font-size:12px">결제는 음료를 받을 때 카운터에서 해요</p></div>`;
@@ -246,7 +254,7 @@ function loginView() {
 function brandHeader(){
  const links=[['home','홈'],['menu','메뉴'],['cart','사이렌오더'],['fav','나만의 메뉴'],['orders','주문현황'],['events','이벤트']];
  const buttons=links.map(([v,t])=>`<button class="${S.view===v?'on':''}" ${S.view===v?'aria-current="page"':''} data-act="go" data-v="${v}">${t}${v==='cart'&&cartN()?` (${cartN()})`:''}</button>`).join('');
- return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="알림음 및 진동 테스트" title="알림음 및 진동 테스트" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
+ return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="알림음 및 진동 테스트" title="알림음 및 진동 테스트" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button data-act="editPhone">${svg('user',18)} 연락처 변경</button><button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
 }
 function seasonSel(m,season=''){
  const sel=defaultSel(m),g=m.opts.find(g=>g.choices.some(c=>c.n==='HOT')&&g.choices.some(c=>c.n==='ICE'));
@@ -364,7 +372,7 @@ function favView() {
 }
 function render() {
   const a = $('#app');
-  if (!S.emp) { clearTimeout(carouselTimer); a.innerHTML = loginView(); document.body.style.background = ''; return; }
+  if (!S.emp || !validPhone(S.phone)) { clearTimeout(carouselTimer); a.innerHTML = loginView(); document.body.style.background = ''; return; }
   const keep = document.activeElement && document.activeElement.id === 'q';
   const pickup=$('#pk')?.value,memo=$('#memo')?.value; const oldPage=$('.page'), oldId=oldPage?.dataset.mid, oldScroll=oldPage?.scrollTop||0;
   const v = { home: homeView, menu: menuView, cart: cartView, orders: ordersView, fav: favView, events: eventsView }[S.view] || homeView;
@@ -378,27 +386,29 @@ async function patch(id, status) {
   try { upsert(await api('/orders/' + id, { method: 'PATCH', body: { status, emp: S.emp } })); } catch (e) { toast(e.message); }
 }
 async function placeOrder(items, pickup, memo) {
-  const o = await api('/orders', { method: 'POST', body: { emp: S.emp, pickup, memo, items: items.map(i => ({ id: i.id, opts: i.sel, qty: i.qty })) } });
+  if (!validPhone(S.phone)) throw new Error('휴대전화번호 등록 후 주문해 주세요.');
+  const o = await api('/orders', { method: 'POST', body: { emp: S.emp, phone:S.phone, contactConsent:true, pickup, memo, items: items.map(i => ({ id: i.id, opts: i.sel, qty: i.qty })) } });
   upsert(o); S.view = 'orders'; S.err = ''; window.scrollTo(0, 0);
   toast(`주문했어요. ${won(o.total)}은 받을 때 카운터에서 결제해 주세요.`);
 }
-document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'eid') $('[data-act=login]').click(); });
+document.addEventListener('input', e => { if(e.target.id==='eid')loginDraft.emp=e.target.value; if(e.target.id==='phone')loginDraft.phone=e.target.value; if(e.target.id==='contactConsent')loginDraft.consent=e.target.checked; if (e.target.id === 'q') { S.q = e.target.value; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['eid','phone'].includes(e.target.id)) $('[data-act=login]').click(); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   e.preventDefault();
   const d = b.dataset, act = d.act, prevView = S.view;
   try {
     if (act === 'login') {
-      try { const r = await api('/login', { method: 'POST', body: { empNo: $('#eid').value.trim() } });
-        S.emp = r.empNo; S.err = ''; localStorage.setItem('emp', S.emp); await load(); } catch (x) { S.err = x.message; }
+      try { const r = await api('/login', { method: 'POST', body: { empNo: $('#eid').value.trim(), phone:$('#phone').value, contactConsent:$('#contactConsent').checked } });
+        S.emp = r.empNo; S.phone = r.phone; S.err = ''; localStorage.setItem('emp', S.emp); localStorage.setItem(contactKey(S.emp), S.phone); loginDraft={emp:S.emp,phone:'',consent:false}; await load(); } catch (x) { S.err = x.message; }
     }
-    else if (act === 'logout') { if (confirm('로그아웃할까요?')) { localStorage.removeItem('emp'); sessionStorage.removeItem('cart'); S = { ...S, emp: null, cart: [], orders: [], favs: [], view: 'home', drawer:false }; } }
+    else if (act === 'logout') { if (confirm('로그아웃할까요?')) { localStorage.removeItem(contactKey(S.emp)); localStorage.removeItem('emp'); loginDraft={emp:'',phone:'',consent:false}; sessionStorage.removeItem('cart'); S = { ...S, emp: null, phone:'', cart: [], orders: [], favs: [], view: 'home', drawer:false }; } }
     else if (act === 'perm') {
       await unlockAlertAudio();
       const result = orderAlert('pickup', {preview:true});
       if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (_) {} }
       toast((result.playing?'알림음 테스트 재생 중':'알림음 재생 제한 · 기기 설정 확인') + (result.vibrating?' · 진동 요청 완료':' · 진동 미지원 또는 제한') + ('Notification' in window && Notification.permission==='granted'?' · 화면 알림 켜짐':'')); }
+    else if (act === 'editPhone') { localStorage.removeItem(contactKey(S.emp)); loginDraft={emp:S.emp,phone:'',consent:false}; S.phone=''; S.drawer=false; }
     else if (act === 'drawer') { S.drawer=!S.drawer; }
     else if (act === 'go') { S.view = d.v; S.drawer=false; S.err = ''; }
     else if(act==='cardfav'){if(S.savingFav)return; const m=mOf(+d.id);if(!m||!m.on)return;const sel=seasonSel(m,d.season),idx=matchingFav(m,sel);if(idx<0&&S.soldOut[m.id])return;S.savingFav=true;try{S.favs=await api('/favs',{method:idx>=0?'DELETE':'POST',body:idx>=0?{emp:S.emp,idx}:{emp:S.emp,item:{id:m.id,opts:sel}}});toast(idx>=0?'나만의 메뉴에서 해제했어요':'표시된 기본 옵션으로 나만의 메뉴에 저장했어요');}finally{S.savingFav=false;}}

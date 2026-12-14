@@ -7,6 +7,8 @@ import { DEFAULT_BRAND, cleanBrand } from './brand.js';
 // (예전 버전의 '제조 완료'와 '픽업 대기'를 하나로 합쳤어요. 제조가 끝나면 바로 픽업 호출돼요.)
 const NEXT = { 0: [1, 5], 1: [2, 5], 2: [3], 3: [4, 5] };
 const DONE = 4, CANCEL = 5, READY = 3;
+const PHONE = /^010\d{8}$/;
+const normalizePhone = v => String(v ?? '').trim().replace(/[\s-]/g, '');
 const EMP = /^\d{6,8}$/;
 const NOSHOW_MIN = 30;       // 픽업 대기 후 이 시간이 지나면 미수령 취소
 const KEEP_ORDERS = 1000;    // 보관할 최근 주문 수
@@ -56,12 +58,17 @@ export class OrderHub extends DurableObject {
   push(o) { const m = JSON.stringify(o); for (const ws of this.ctx.getWebSockets()) { try { ws.send(m); } catch (e) {} } }
   async save() {
     const d = this.db;
-    if (d.orders.length > KEEP_ORDERS) d.orders.splice(0, d.orders.length - KEEP_ORDERS);
+    if (d.orders.length > KEEP_ORDERS) {
+      const removed = d.orders.splice(0, d.orders.length - KEEP_ORDERS);
+      await this.ctx.storage.delete(removed.map(o => 'order-contact:' + o.id));
+    }
     await this.ctx.storage.put('db', d);
   }
   async setSt(o, st, by) {
     o.st = st; o.hist.push({ st, at: Date.now(), by });
-    await this.save(); this.push({ type: 'order', order: o }); this.push(this.cfg());
+    await this.save();
+    if (st >= DONE) await this.ctx.storage.delete('order-contact:' + o.id);
+    this.push({ type: 'order', order: o }); this.push(this.cfg());
     if (st === READY && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 60000);
   }
   // 픽업 대기 30분 경과 시 미수령 취소 (1분마다 확인)
@@ -119,7 +126,11 @@ export class OrderHub extends DurableObject {
     // 로그인: 사번 형식(숫자 6~8자리)만 확인해요.
     if (p === '/api/login' && m === 'POST') {
       const b = await body();
-      return EMP.test(b.empNo || '') ? json({ empNo: b.empNo }) : json({ error: '사번은 숫자 6~8자리로 입력해 주세요.' }, 400);
+      if (!EMP.test(b.empNo || '')) return json({error:'사번은 숫자 6~8자리로 입력해 주세요.'},400);
+      const phone = normalizePhone(b.phone);
+      if (!PHONE.test(phone)) return json({error:'휴대전화번호는 010으로 시작하는 11자리로 입력해 주세요.'},400);
+      if (b.contactConsent !== true) return json({error:'연락처 수집·이용 안내를 확인해 주세요.'},400);
+      return json({empNo:b.empNo, phone});
     }
 
     if (p === '/api/orders' && m === 'GET') {
@@ -135,6 +146,8 @@ export class OrderHub extends DurableObject {
     if (p === '/api/orders' && m === 'POST') {
       const b = await body();
       if (!EMP.test(b.emp || '')) return json({ error: '사번이 올바르지 않아요.' }, 400);
+      const phone = normalizePhone(b.phone);
+      if (!PHONE.test(phone) || b.contactConsent !== true) return json({error:'휴대전화번호 등록이 필요해요. 다시 로그인해 주세요.'},400);
       if (db.paused) return json({ error: '지금은 주문 접수가 중지되어 있어요.' }, 409);
       let items;
       try { items = (b.items || []).slice(0, 30).map(i => this.item(i)); } catch (e) { return json({ error: e.message }, 409); }
@@ -146,9 +159,24 @@ export class OrderHub extends DurableObject {
         total: items.reduce((a, i) => a + i.price * i.qty, 0), memo: str(b.memo, 60),
         pickup: /^\d\d:\d\d$/.test(b.pickup) ? b.pickup : 'now', st: 0, at: now,
         hist: [{ st: 0, at: now, by: 'customer' }] };
+      await this.ctx.storage.put('order-contact:' + o.id, phone);
       db.orders.push(o);
       await this.save(); this.push({ type: 'order', order: o }); this.push(this.cfg());
       return json(o, 201);
+    }
+
+    const contact = p.match(/^\/api\/orders\/(\d+)\/contact$/);
+    if (contact && m === 'GET') {
+      const reply = (data,status=200) => new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private'}});
+      if (!this.isB(req)) return reply({error:'바리스타 인증이 필요해요.'},401);
+      const o = db.orders.find(x => x.id === +contact[1]);
+      if (!o) return reply({error:'주문을 찾을 수 없어요.'},404);
+      const at = o.hist?.[o.hist.length-1]?.at;
+      if (o.st !== READY || !Number.isFinite(at) || Date.now()-at < 180000) return reply({error:'제조 완료 후 3분이 지난 미수령 주문만 확인할 수 있어요.'},403);
+      const phone = await this.ctx.storage.get('order-contact:' + o.id);
+      if (o.st !== READY) return reply({error:'이미 수령 또는 취소 처리된 주문이에요.'},403);
+      if (!PHONE.test(phone || '')) return reply({error:'등록된 연락처가 없는 이전 주문이에요.'},404);
+      return reply({phone});
     }
 
     const mt = p.match(/^\/api\/orders\/(\d+)$/);
