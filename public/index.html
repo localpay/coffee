@@ -127,8 +127,13 @@ nav.bottom .cnt{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;he
 </style>
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="signature.css?v=5.2">
+<link rel="manifest" href="/deete.webmanifest">
+<link rel="apple-touch-icon" href="/icons/deete-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="디에떼">
+<link rel="stylesheet" href="/pwa.css?v=54">
 </head>
-<body>
+<body data-pwa-role="deete">
 <div id="app"></div>
 <script src="common.js?v=53"></script>
 <script src="brand-ui.js?v=5.2"></script>
@@ -236,12 +241,12 @@ function loginView() {
   <label class="field" style="margin:0"><b>사번</b><input id="eid" inputmode="numeric" maxlength="8" placeholder="숫자 6~8자리" autocomplete="username"></label>
   ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
   <button class="btn" style="margin-top:14px" data-act="login">시작하기</button>
-  <p style="margin-top:18px;font-size:12px">결제는 음료를 받을 때 카운터에서 해요</p></div>`;
+  <button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><p style="margin-top:18px;font-size:12px">결제는 음료를 받을 때 카운터에서 해요</p></div>`;
 }
 function brandHeader(){
  const links=[['home','홈'],['menu','메뉴'],['cart','사이렌오더'],['fav','나만의 메뉴'],['orders','주문현황'],['events','이벤트']];
  const buttons=links.map(([v,t])=>`<button class="${S.view===v?'on':''}" ${S.view===v?'aria-current="page"':''} data-act="go" data-v="${v}">${t}${v==='cart'&&cartN()?` (${cartN()})`:''}</button>`).join('');
- return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="알림음 및 진동 테스트" title="알림음 및 진동 테스트" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
+ return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="알림음 및 진동 테스트" title="알림음 및 진동 테스트" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
 }
 function seasonSel(m,season=''){
  const sel=defaultSel(m),g=m.opts.find(g=>g.choices.some(c=>c.n==='HOT')&&g.choices.some(c=>c.n==='ICE'));
@@ -443,5 +448,6 @@ let touchX=0;document.addEventListener('touchstart',e=>{if(e.target.closest('#he
 document.addEventListener('visibilitychange',restartCarousel);
 load();
 </script>
+<script src="/pwa.js?v=54"></script>
 </body>
 </html>

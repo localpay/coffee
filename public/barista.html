@@ -67,8 +67,13 @@ header{position:sticky;top:0;z-index:10;min-height:76px;background:var(--g);colo
 </style>
 <style>
 :root{--g:#16482f;--g2:#0b2b21;--bg:#f5f3ec;--gold:#dfc18e}header{background:#0b2b21;box-shadow:0 5px 18px #09251b16;padding:16px 26px}.brand{font-family:Georgia,serif;letter-spacing:.1em;color:#e4c594;font-size:27px}.brand small{letter-spacing:0;color:#f1e9d9}.board{gap:14px}.col{background:#eeeae1;padding:13px;border:1px solid #e4ddd0;border-radius:16px}.col-h{padding:3px 3px 8px}.o{box-shadow:0 4px 14px #283c2510;border-radius:13px}.o .no{font-family:Georgia,serif}.act{border-radius:9px}.soldout{background:#fffdf9}.hb{border-radius:9px}.chip{background:#fffdf9}.login{background:#fffdf9;border-radius:20px;margin:12vh auto;padding:32px;box-shadow:0 10px 40px #19332516}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head>
-<body>
+</style><link rel="manifest" href="/barista.webmanifest">
+<link rel="apple-touch-icon" href="/icons/barista-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="디에떼 바리스타">
+<link rel="stylesheet" href="/pwa.css?v=54">
+</head>
+<body data-pwa-role="barista">
 <div id="app"></div>
 <script src="common.js?v=53"></script>
 <script>
@@ -126,7 +131,7 @@ function render() {
   if (!S.pin) {
     a.innerHTML = `<div class="login"><div class="mark">DEETE</div><div style="text-align:center;color:var(--mut);font-size:14px;margin-top:4px">바리스타</div>
     <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
-    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button data-a="login">들어가기</button></div>`;
+    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button data-a="login">들어가기</button><button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button></div>`;
     return;
   }
   const outN = Object.keys(S.soldOut).length;
@@ -135,7 +140,7 @@ function render() {
     ${l.map(card).join('') || '<div class="empty">주문이 없어요</div>'}</section>`; }).join('');
   a.innerHTML = `<header><div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span class="brand">DEETE<small>바리스타</small></span>
   <span class="meta">${hm(S.now)} · 제조 대기 <b>${S.wait.cups}개</b> · 고객 화면 예상 대기 <b>${S.wait.minutes}분</b></span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="hb" data-a="sound">알림음 ${S.sound ? '켜짐' : '꺼짐'}</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pwa-install" data-pwa-install>↓ 앱 설치</button><button class="hb" data-a="sound">알림음 ${S.sound ? '켜짐' : '꺼짐'}</button>
   <button class="hb" data-a="vibration" ${typeof navigator.vibrate!=='function'?'disabled':''}>진동 ${typeof navigator.vibrate!=='function'?'미지원':S.vibration?'켜짐':'꺼짐'}</button>
   <button class="hb" data-a="testAlert">알림 테스트</button>
   <button class="hb" data-a="toggleOut">품절 관리${outN ? ' · ' + outN : ''}</button>
@@ -163,5 +168,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 setInterval(() => { S.now = Date.now(); if (S.pin) render(); }, 30000);
 load();
 </script>
+<script src="/pwa.js?v=54"></script>
 </body>
 </html>
