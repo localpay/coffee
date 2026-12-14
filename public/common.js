@@ -6,6 +6,16 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 선 아이콘 (이모지 대신). svg(이름, 크기, 선 두께)
 const ICON = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  heart: '<path d="M20.8 8.6c0 4.3-8.8 9.4-8.8 9.4S3.2 12.9 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9Z"/>',
+  user: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C4 8 5 1 9 3c2 1 3 5 3 5Zm0 0c8 0 7-7 3-5-2 1-3 5-3 5Z"/>',
+  cart: '<path d="M2 4h3l2.5 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
+  check: '<path d="m5 12 4 4 10-10"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  chevron: '<path d="m9 5 7 7-7 7"/>',
+
   cup: '<path d="M6 8h11l-1.2 11.2A2 2 0 0 1 13.8 21H9.2a2 2 0 0 1-2-1.8z"/><path d="M5 8h13"/><path d="M12 8V3"/>',
   latte: '<path d="M6 8h11l-1.2 11.2A2 2 0 0 1 13.8 21H9.2a2 2 0 0 1-2-1.8z"/><path d="M5 8h13"/><path d="M7.2 13h8.6"/>',
   frappe: '<path d="M6.5 9h10l-1.3 10.2A2 2 0 0 1 13.2 21h-3.4a2 2 0 0 1-2-1.8z"/><path d="M6 9a5.5 4 0 0 1 11 0"/><path d="M13 5l2-3"/>',
