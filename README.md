@@ -1,6 +1,6 @@
-# 에떼 사이렌오더 (Cloudflare 버전)
+# 디에떼 사이렌오더 (Cloudflare 버전)
 
-사내 카페 에떼의 모바일 주문 앱이에요. 고객·바리스타·관리자 화면을 모두 Cloudflare Workers에서 제공해요.
+사내 카페 디에떼의 모바일 주문 앱이에요. 고객·바리스타·관리자 화면을 모두 Cloudflare Workers에서 제공해요.
 주문 저장과 실시간 전달은 Durable Object(SQLite) 하나가 맡아요.
 
 - 로그인: 사번(숫자 6~8자리)
@@ -97,7 +97,7 @@ npx wrangler dev                      # http://localhost:8787
 ### 적용 방법
 
 1. 기존 GitHub 저장소의 백업 또는 별도 테스트 브랜치를 만든다.
-2. `ETTE_SIGNATURE_v4_patch.zip`의 폴더 구조를 유지하여 기존 프로젝트 루트에 압축을 풀고 변경 파일을 덮어쓴다. 기존 package.json, package-lock.json, wrangler.jsonc, src/menu.js, public/common.js 등 미변경 파일은 유지한다.
+2. `DEETE_SIGNATURE_v4_patch.zip`의 폴더 구조를 유지하여 기존 프로젝트 루트에 압축을 풀고 변경 파일을 덮어쓴다. 기존 package.json, package-lock.json, wrangler.jsonc, src/menu.js, public/common.js 등 미변경 파일은 유지한다.
 3. 기존 개발환경에서 `npm install`, `npx wrangler dev` 실행. 기존 `.dev.vars` 또는 Cloudflare Secret의 PIN을 그대로 사용한다. 신규 비밀값 및 새 Durable Object 마이그레이션은 필요 없다.
 4. 고객/바리스타/관리자 기능과 실제 장비에서 이미지 업로드/날짜 노출을 재검증 후 기존 배포 방식으로 배포한다.
 5. 배포 후 관리자에서 기존 메뉴·주문 정보 확인 및 실물 사진 등록. 테스트 주문은 운영 데이터에 생성하지 않도록 유의.
@@ -113,6 +113,3 @@ npx wrangler dev                      # http://localhost:8787
 - 기존 46개 메뉴, 판매 가격, 주문 옵션, 사번/PIN, 현장 결제, 서버 API와 저장 스키마는 유지합니다. 할인·쿠폰·스탬프·가상 신메뉴는 추가하지 않았습니다.
 - 적용: 누적 패치는 최초 coffee-main 프로젝트에도 적용 가능합니다. 4.0 적용 완료 환경에서는 4.0→5.0 증분 패치만 적용해도 됩니다. 각각 압축 해제 후 프로젝트 루트에 덮어쓰기, npx wrangler dev 확인 후 기존 배포 절차를 이용하세요.
 - 검증: 로컬 테스트용 Durable Object 저장소 및 HTTP API 브리지와 Chromium을 이용해 기존 주문·바리스타 접수, 관리자 편집·상품 사진 등록/복원, 신규 즐겨찾기·이벤트·모바일 메뉴·PC/모바일 배너 및 편집기 전환·320/390/768/1024/1440px 가로 넘침을 확인했습니다. 실제 Cloudflare 배포·WebSocket 업그레이드·운영 데이터는 검증하지 않았습니다.
-
-## DEETE 영문 브랜드 변경
-화면 표시 영문명을 DEETE로 변경했습니다. 기존 Worker 이름 및 저장소 식별자는 유지합니다. 기존 배너에 직접 삽입된 로고 또는 운영자가 입력한 문구는 별도 수정이 필요할 수 있습니다.
