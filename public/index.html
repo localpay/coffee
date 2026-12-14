@@ -130,7 +130,7 @@ nav.bottom .cnt{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;he
 </head>
 <body>
 <div id="app"></div>
-<script src="common.js"></script>
+<script src="common.js?v=53"></script>
 <script src="brand-ui.js?v=5.2"></script>
 <script>
 const STEP = ['접수 대기', '접수', '제조 중', '픽업 대기'];
@@ -169,10 +169,10 @@ live(msg => {
     const o = msg.order, prev = S.orders.find(x => x.id === o.id);
     upsert(o);
     if (prev && prev.st !== o.st) {
-      if (o.st === 1) notify('주문 접수', `${o.no} 주문을 바리스타가 확인했어요.`);
-      if (o.st === 3) { navigator.vibrate && navigator.vibrate([200, 100, 200]); beep(3);
+      if (o.st === 1) { orderAlert('accepted'); notify('주문 접수', `${o.no} 주문을 바리스타가 확인했어요.`); }
+      if (o.st === 3) { orderAlert('pickup'); toast(`${o.no} 음료가 준비됐어요. 픽업대에서 받아가세요!`);
         notify('음료가 준비됐어요', `${o.no} · 픽업대에서 받아가세요. 결제는 카운터에서 해요.`); }
-      if (o.st === 5 && prev.st !== 0) { notify('주문 취소', `${o.no} 주문이 취소됐어요.`); toast(`${o.no} 주문이 취소됐어요.`); }
+      if (o.st === 5 && prev.st !== 0) { orderAlert('cancelled'); notify('주문 취소', `${o.no} 주문이 취소됐어요.`); toast(`${o.no} 주문이 취소됐어요.`); }
       if (!S.item && o.st < 4) S.view = 'orders';
     }
   }
@@ -241,7 +241,7 @@ function loginView() {
 function brandHeader(){
  const links=[['home','홈'],['menu','메뉴'],['cart','사이렌오더'],['fav','나만의 메뉴'],['orders','주문현황'],['events','이벤트']];
  const buttons=links.map(([v,t])=>`<button class="${S.view===v?'on':''}" ${S.view===v?'aria-current="page"':''} data-act="go" data-v="${v}">${t}${v==='cart'&&cartN()?` (${cartN()})`:''}</button>`).join('');
- return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="주문 알림" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
+ return `<header class="brand-header"><button class="mobile-menu" aria-label="메뉴 열기" aria-expanded="${S.drawer}" data-act="drawer">${svg(S.drawer?'close':'menu',24)}</button><a class="wordmark" href="#" data-act="go" data-v="home">DEETE<small>COFFEE &amp; DAILY</small></a><nav class="desktop-links" aria-label="주 메뉴">${buttons}</nav><div class="brand-tools"><button class="search-tool" aria-label="메뉴 검색" data-act="go" data-v="menu">${svg('search',21)}</button><button aria-label="알림음 및 진동 테스트" title="알림음 및 진동 테스트" data-act="perm">${svg('bell',21)}${'Notification' in window&&Notification.permission==='default'?'<i class="dot"></i>':''}</button><span class="emp-label">${svg('user',16)} ${esc(S.emp)}님</span><button class="logout-tool" aria-label="로그아웃" data-act="logout">${svg('logout',19)}</button></div></header>${S.drawer?`<div class="mobile-drawer"><nav aria-label="모바일 전체 메뉴">${buttons}<button data-act="logout">${svg('logout',18)} 로그아웃</button></nav></div>`:''}`;
 }
 function seasonSel(m,season=''){
  const sel=defaultSel(m),g=m.opts.find(g=>g.choices.some(c=>c.n==='HOT')&&g.choices.some(c=>c.n==='ICE'));
@@ -389,8 +389,11 @@ document.addEventListener('click', async e => {
         S.emp = r.empNo; S.err = ''; localStorage.setItem('emp', S.emp); await load(); } catch (x) { S.err = x.message; }
     }
     else if (act === 'logout') { if (confirm('로그아웃할까요?')) { localStorage.removeItem('emp'); sessionStorage.removeItem('cart'); S = { ...S, emp: null, cart: [], orders: [], favs: [], view: 'home', drawer:false }; } }
-    else if (act === 'perm') { if ('Notification' in window && Notification.permission === 'default') { await Notification.requestPermission(); toast(Notification.permission === 'granted' ? '주문 알림을 켰어요' : '알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요'); }
-      else toast('Notification' in window && Notification.permission === 'granted' ? '주문 알림이 켜져 있어요' : '이 브라우저에서는 알림을 쓸 수 없어요'); }
+    else if (act === 'perm') {
+      await unlockAlertAudio();
+      const result = orderAlert('pickup', {preview:true});
+      if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (_) {} }
+      toast((result.playing?'알림음 테스트 재생 중':'알림음 재생 제한 · 기기 설정 확인') + (result.vibrating?' · 진동 요청 완료':' · 진동 미지원 또는 제한') + ('Notification' in window && Notification.permission==='granted'?' · 화면 알림 켜짐':'')); }
     else if (act === 'drawer') { S.drawer=!S.drawer; }
     else if (act === 'go') { S.view = d.v; S.drawer=false; S.err = ''; }
     else if(act==='cardfav'){if(S.savingFav)return; const m=mOf(+d.id);if(!m||!m.on)return;const sel=seasonSel(m,d.season),idx=matchingFav(m,sel);if(idx<0&&S.soldOut[m.id])return;S.savingFav=true;try{S.favs=await api('/favs',{method:idx>=0?'DELETE':'POST',body:idx>=0?{emp:S.emp,idx}:{emp:S.emp,item:{id:m.id,opts:sel}}});toast(idx>=0?'나만의 메뉴에서 해제했어요':'표시된 기본 옵션으로 나만의 메뉴에 저장했어요');}finally{S.savingFav=false;}}

@@ -70,14 +70,14 @@ header{position:sticky;top:0;z-index:10;min-height:76px;background:var(--g);colo
 </style></head>
 <body>
 <div id="app"></div>
-<script src="common.js"></script>
+<script src="common.js?v=53"></script>
 <script>
 // 바리스타 열 = 고객 화면 상태와 1:1 대응
 const COL = ['접수 대기', '접수 완료', '제조 중', '픽업 대기'];
 const BTN = ['접수', '제조 시작', '제조 완료 · 호출', '수령 완료'];
 const plain = new Set(['R', 'ICE']); // 기본값 옵션은 흐리게, 나머지는 노란색으로 강조
 let S = { pin: sessionStorage.getItem('pin'), orders: [], menu: [], soldOut: {}, paused: false, wait: { cups: 0, minutes: 0 },
-  sound: true, showOut: false, err: '', now: Date.now(), fresh: new Set() };
+  sound: true, vibration: true, showOut: false, err: '', now: Date.now(), fresh: new Set() };
 const H = () => ({ 'x-pin': S.pin });
 
 async function load() {
@@ -93,7 +93,7 @@ live(msg => {
     const o = msg.order, i = S.orders.findIndex(x => x.id === o.id);
     if (o.st >= 4) { if (i >= 0) S.orders.splice(i, 1); }
     else if (i >= 0) S.orders[i] = o;
-    else { S.orders.push(o); S.fresh.add(o.id); setTimeout(() => { S.fresh.delete(o.id); render(); }, 4000); if (S.sound) beep(2); }
+    else { S.orders.push(o); S.fresh.add(o.id); setTimeout(() => { S.fresh.delete(o.id); render(); }, 4000); orderAlert('newOrder', {sound:S.sound, vibration:S.vibration}); }
   }
   render();
 }, load);
@@ -136,6 +136,8 @@ function render() {
   a.innerHTML = `<header><div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span class="brand">DEETE<small>바리스타</small></span>
   <span class="meta">${hm(S.now)} · 제조 대기 <b>${S.wait.cups}개</b> · 고객 화면 예상 대기 <b>${S.wait.minutes}분</b></span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="hb" data-a="sound">알림음 ${S.sound ? '켜짐' : '꺼짐'}</button>
+  <button class="hb" data-a="vibration" ${typeof navigator.vibrate!=='function'?'disabled':''}>진동 ${typeof navigator.vibrate!=='function'?'미지원':S.vibration?'켜짐':'꺼짐'}</button>
+  <button class="hb" data-a="testAlert">알림 테스트</button>
   <button class="hb" data-a="toggleOut">품절 관리${outN ? ' · ' + outN : ''}</button>
   <button class="hb ${S.paused ? 'danger' : 'solid'}" data-a="pause">${S.paused ? '주문 접수 재개' : '주문 접수 일시중지'}</button></div></header>
   ${S.paused ? '<div class="paused">신규 주문 접수가 중지된 상태예요. 고객 화면에서 주문할 수 없어요.</div>' : ''}
@@ -150,7 +152,9 @@ document.addEventListener('click', async e => {
     else if (a === 'cancel') { if (confirm(`주문번호 ${o.no}을(를) ${o.st === 3 ? '미수령으로 ' : ''}취소할까요?`)) await api('/orders/' + o.id, { method: 'PATCH', headers: H(), body: { status: 5 } }); }
     else if (a === 'out') await api('/soldout', { method: 'POST', headers: H(), body: { id: +b.dataset.id, soldOut: !S.soldOut[b.dataset.id] } });
     else if (a === 'pause') await api('/pause', { method: 'POST', headers: H(), body: { paused: !S.paused } });
-    else if (a === 'sound') { S.sound = !S.sound; if (S.sound) beep(); }
+    else if (a === 'sound') { S.sound = !S.sound; stopOrderAlert(); if (S.sound) { await unlockAlertAudio(); orderAlert('newOrder', {vibration:false}); } }
+    else if (a === 'vibration') { S.vibration = !S.vibration; if (S.vibration) orderAlert('newOrder', {sound:false}); else { try { navigator.vibrate(0); } catch (_) {} } }
+    else if (a === 'testAlert') { await unlockAlertAudio(); const r = orderAlert('newOrder', {preview:true, sound:S.sound, vibration:S.vibration}); if (!r.playing && !r.vibrating) alert('알림이 꺼져 있거나 이 기기에서 재생할 수 없습니다. 알림 설정과 기기 볼륨을 확인하세요.'); }
     else if (a === 'toggleOut') S.showOut = !S.showOut;
   } catch (x) { alert(x.message); }
   render();

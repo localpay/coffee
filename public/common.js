@@ -57,11 +57,58 @@ function live(onMsg, onOpen) {
   conn();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) onOpen && onOpen(); }); // 화면 복귀 시 새로고침
 }
-function beep(times = 1) {
-  try { const c = new (window.AudioContext || window.webkitAudioContext)();
-    for (let k = 0; k < times; k++) { const o = c.createOscillator(), g = c.createGain();
-      o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .08;
-      o.start(c.currentTime + k * .3); o.stop(c.currentTime + k * .3 + .18); } } catch (e) {}
+// DEETE 알림: 단일 AudioContext를 사용자 제스처에서 활성화하고 재사용합니다.
+const ALERTS = {
+  accepted: { notes: [659, 784, 988, 784, 988], step: .38, tone: .30, vibrate: [280, 150, 280, 150, 500] },
+  pickup: { notes: [784, 988, 1175, 988, 784, 988, 1175, 1319], step: .48, tone: .39, vibrate: [500, 180, 500, 180, 700, 250, 500, 180, 700] },
+  newOrder: { notes: [880, 1175, 880, 1175, 988, 1319, 988, 1319, 880, 1175], step: .50, tone: .41, vibrate: [650, 180, 650, 180, 650, 250, 650, 180, 850] },
+  cancelled: { notes: [784, 587, 440, 587, 440], step: .40, tone: .31, vibrate: [400, 180, 400, 180, 400] }
+};
+let alertAudio, alertEnd = 0, alertNodes = new Set();
+function unlockAlertAudio() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return Promise.resolve(false);
+    if (!alertAudio || alertAudio.state === 'closed') alertAudio = new C();
+    return (alertAudio.state === 'running' ? Promise.resolve() : alertAudio.resume()).then(() => alertAudio.state === 'running').catch(() => false);
+  } catch (_) { return Promise.resolve(false); }
+}
+// 자동재생 제한: 로그인, 탭, 키 입력 등 실제 사용자 조작에서 잠금 해제.
+for (const event of ['pointerdown', 'touchend', 'keydown', 'click']) {
+  document.addEventListener(event, () => { if (!alertAudio || alertAudio.state !== 'running') void unlockAlertAudio(); }, {capture:true, passive:true});
+}
+function stopOrderAlert() {
+  for (const node of alertNodes) { try { node.stop(); } catch (_) {} }
+  alertNodes.clear(); alertEnd = 0;
+  try { if (typeof navigator.vibrate === 'function') navigator.vibrate(0); } catch (_) {}
+}
+function orderAlert(kind, {sound=true, vibration=true, preview=false} = {}) {
+  const p = ALERTS[kind] || ALERTS.pickup;
+  let vibrating = false, playing = false;
+  if (preview) stopOrderAlert();
+  if (vibration) { try { if (typeof navigator.vibrate === 'function') vibrating = navigator.vibrate(p.vibrate); } catch (_) {} }
+  try {
+    const c = alertAudio;
+    if (sound && c && c.state === 'running') {
+      // 연속 주문은 겹치지 않도록 예약하고, 폭주할 경우 이미 진행 중인 알림으로 알립니다.
+      const start = Math.max(c.currentTime + .025, alertEnd);
+      if (start - c.currentTime < 5.5) {
+        p.notes.forEach((freq, k) => {
+          const at = start + k * p.step, end = at + p.tone;
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle'; o.frequency.value = freq;
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.26, at+.025);
+          g.gain.setValueAtTime(.19, end-.08); g.gain.linearRampToValueAtTime(0, end);
+          o.connect(g); g.connect(c.destination); alertNodes.add(o);
+          o.onended = () => { alertNodes.delete(o); o.disconnect(); g.disconnect(); };
+          o.start(at); o.stop(end+.01);
+        });
+        alertEnd = start + p.notes.length * p.step + .12;
+      }
+      playing = true;
+    }
+  } catch (_) {}
+  return {playing, vibrating};
 }
 // 브라우저 알림 (탭이 뒤에 있어도 표시. 화면을 완전히 닫으면 오지 않아요)
 function notify(title, body) {
