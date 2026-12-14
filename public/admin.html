@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에떼 관리자</title>
+<link href="vendor/bootstrap.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bs-success:#1E4D3A;--bs-success-rgb:30,77,58;--bs-body-bg:#F7F4EE;--bs-body-font-family:'Noto Sans KR',system-ui,sans-serif;--bs-border-color:#E3DDD2;--bs-border-radius:.75rem}
+.btn-success{--bs-btn-bg:#1E4D3A;--bs-btn-border-color:#1E4D3A;--bs-btn-hover-bg:#143528;--bs-btn-hover-border-color:#143528;--bs-btn-active-bg:#143528;--bs-btn-disabled-bg:#1E4D3A;--bs-btn-disabled-border-color:#1E4D3A;--bs-btn-color:#fff}
+body{padding-bottom:4rem;background:#F7F4EE;-webkit-font-smoothing:antialiased}
+.card{border-color:#E8E2D7;border-radius:18px}
+.brand{font-family:'Noto Serif KR',serif;font-weight:700;letter-spacing:.06em;color:#1E4D3A}
+.brand small{font-family:'Noto Sans KR',sans-serif;font-size:.6em;letter-spacing:0;color:#5F635E;margin-left:6px}
+h2.h5{font-weight:700}
+.bg-success{background:#1E4D3A!important}
+.form-control:focus,.form-select:focus,.form-check-input:focus{border-color:#1E4D3A;box-shadow:0 0 0 .2rem rgba(30,77,58,.15)}
+.form-check-input:checked{background-color:#1E4D3A;border-color:#1E4D3A}
+td input.form-control,td select{min-width:5rem}
+.opts{min-width:22rem}
+.save{position:sticky;bottom:0;background:var(--bs-body-bg);border-top:1px solid var(--bs-border-color);padding:.6rem 0;z-index:5}
+.kpi{font-size:1.6rem;font-weight:800}
+</style>
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div class="studio-app" id="app"></div>
+<script src="common.js"></script>
+<script src="brand-ui.js"></script>
+<script>
+let S = { pin: sessionStorage.getItem('apin'), menu: [], stats: null, day: '', dirty: false, err: '', ok: '' };
+const H = () => ({ 'x-pin': S.pin });
+const kday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
+async function load() {
+  try {
+    const m = await api('/menu'); S.menu = m.menu.map(x => ({ ...x, optStr: optText(x.opts) }));
+    if (S.pin) { [S.stats,B] = await Promise.all([api('/admin/stats?day=' + (S.day || kday()), { headers: H() }),api('/admin/brand',{headers:H()})]); }
+    S.dirty = false; S.err = '';
+  } catch (e) { if (S.pin) { S.err = e.message; S.pin = null; sessionStorage.removeItem('apin'); } }
+  render();
+}
+function statsView() {
+  const s = S.stats; if (!s) return '';
+  const max = Math.max(1, ...Object.values(s.hours));
+  const hrs = Object.keys(s.hours).map(Number).sort((a, b) => a - b);
+  return `<div class="card mb-4"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><h2 class="h5 mb-0">하루 요약</h2>
+  <input type="date" class="form-control form-control-sm w-auto" id="day" value="${s.day}"></div>
+  <div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="small text-secondary">주문</div><div class="kpi">${s.orders}건</div></div>
+  <div class="col-6 col-md-3"><div class="small text-secondary">수령 완료</div><div class="kpi">${s.done}건</div></div>
+  <div class="col-6 col-md-3"><div class="small text-secondary">취소·미수령</div><div class="kpi">${s.cancel}건</div></div>
+  <div class="col-6 col-md-3"><div class="small text-secondary">현장 결제 예정 매출</div><div class="kpi">${won(s.sales)}</div><div class="small text-secondary">수령 완료 주문 합계</div></div></div>
+  <div class="row g-4"><div class="col-md-6"><div class="fw-semibold small mb-2">시간대별 주문</div>
+  ${hrs.length ? hrs.map(h => `<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:3rem">${h}시</span>
+  <div class="bg-success rounded" style="height:.8rem;width:${s.hours[h] / max * 70}%"></div><span>${s.hours[h]}</span></div>`).join('') : '<div class="small text-secondary">주문이 없어요</div>'}</div>
+  <div class="col-md-6"><div class="fw-semibold small mb-2">많이 팔린 메뉴 (수령 완료 기준)</div>
+  ${s.top.length ? `<ol class="small mb-0">${s.top.map(t => `<li>${esc(t[0])} <b>${t[1]}잔</b></li>`).join('')}</ol>` : '<div class="small text-secondary">아직 없어요</div>'}</div></div>
+  <hr><div class="d-flex align-items-center gap-2 flex-wrap"><label class="small fw-semibold" for="pc">한 잔당 제조 시간</label>
+  <input id="pc" type="number" step="0.5" min="0.5" max="10" class="form-control form-control-sm w-auto" value="${s.perCup}"><span class="small">분</span>
+  <button class="btn btn-outline-secondary btn-sm" data-a="perCup">저장</button>
+  <span class="small text-secondary">고객 화면의 예상 대기 시간 = 제조 대기 잔 수 × 이 값 (최소 3분)</span></div></div></div>`;
+}
+function menuView() {
+  const cats = [...new Set(S.menu.map(m => m.cat))];
+  return `<div class="card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><h2 class="h5 mb-0">메뉴 관리 <span class="small text-secondary fw-normal">${S.menu.length}개</span></h2>
+  <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" data-a="add">+ 메뉴 추가</button>
+  <button class="btn btn-outline-danger btn-sm" data-a="reset">기본 메뉴로 되돌리기</button></div></div>
+  <p class="small text-secondary">옵션 형식: <code>사이즈*: R, UP+1300 / 온도*: ICE, HOT / 추가: 샷 추가+500</code> · <code>*</code> = 필수로 1개 선택, <code>+금액</code> = 추가 요금. 화면에 보이는 순서는 이 표의 순서와 같아요.</p>
+  <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr class="text-nowrap"><th>판매</th><th style="width:9rem">분류</th><th style="width:12rem">이름</th><th style="width:7rem">가격(원)</th><th>옵션</th><th style="width:8rem"></th></tr></thead><tbody>
+  ${S.menu.map((m, k) => `<tr>
+  <td><input type="checkbox" class="form-check-input" data-k="${k}" data-f="on" ${m.on ? 'checked' : ''}></td>
+  <td><input class="form-control form-control-sm" list="cats" data-k="${k}" data-f="cat" value="${esc(m.cat)}"></td>
+  <td><input class="form-control form-control-sm" data-k="${k}" data-f="name" value="${esc(m.name)}"></td>
+  <td><input class="form-control form-control-sm" type="number" step="100" data-k="${k}" data-f="price" value="${m.price}"></td>
+  <td><input class="form-control form-control-sm opts" data-k="${k}" data-f="optStr" value="${esc(m.optStr)}" placeholder="옵션 없음"></td>
+  <td class="text-nowrap"><button class="btn btn-light btn-sm" data-a="up" data-k="${k}" title="위로">↑</button><button class="btn btn-light btn-sm" data-a="down" data-k="${k}" title="아래로">↓</button>
+  <button class="btn btn-light btn-sm text-danger" data-a="del" data-k="${k}" title="삭제">✕</button></td></tr>`).join('')}
+  </tbody></table></div></div></div>
+  <div class="save d-flex align-items-center gap-3"><button class="btn btn-success" data-a="save" ${S.dirty ? '' : 'disabled'}>변경 내용 저장</button>
+  <span class="small ${S.err ? 'text-danger' : 'text-success'}">${esc(S.err || S.ok || (S.dirty ? '저장하지 않은 변경이 있어요.' : ''))}</span></div>`;
+}
+function render() {
+  const a = $('#app');
+  if (!S.pin) {
+    a.innerHTML = `<div class="mx-auto studio-login" style="max-width:400px"><h1 class="h3 mb-3 brand text-center">ETTE<small>관리자</small></h1>
+    <label class="form-label fw-semibold" for="pin">관리자 PIN</label><input id="pin" type="password" class="form-control mb-2" inputmode="numeric">
+    ${S.err ? `<div class="small text-danger mb-2">${esc(S.err)}</div>` : ''}<button class="btn btn-success w-100" data-a="login">들어가기</button></div>`;
+    return;
+  }
+  a.innerHTML = studioView();
+}
+// 입력은 다시 그리지 않고 값만 저장해요 (입력 중 커서가 튀지 않게)
+document.addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k; if (k == null) return;
+  const f = t.dataset.f; S.menu[k][f] = f === 'on' ? t.checked : t.value; S.dirty = true; S.ok = '';
+  const btn = $('[data-a=save]'); if (btn) btn.disabled = false;
+});
+document.addEventListener('change', async e => { if (e.target.id === 'day') { S.day = e.target.value; await load(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-a=login]').click(); });
+window.addEventListener('beforeunload', e => { if (S.dirty) e.preventDefault(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, k = +b.dataset.k; S.ok = '';
+  try {
+    if (a === 'login') { S.pin = $('#pin').value; sessionStorage.setItem('apin', S.pin); await load(); return; }
+    if (a === 'logout') { sessionStorage.removeItem('apin'); S.pin = null; draft=null; }
+    else if (a === 'add') { S.menu.push({ id: 0, cat: S.menu.at(-1)?.cat || '커피', name: '', price: 0, optStr: '', on: true }); S.dirty = true; }
+    else if (a === 'del') { if (confirm(`${S.menu[k].name || '이 메뉴'}을(를) 삭제할까요? 저장해야 반영돼요.`)) { S.menu.splice(k, 1); S.dirty = true; } }
+    else if (a === 'up' && k > 0) { [S.menu[k - 1], S.menu[k]] = [S.menu[k], S.menu[k - 1]]; S.dirty = true; }
+    else if (a === 'down' && k < S.menu.length - 1) { [S.menu[k + 1], S.menu[k]] = [S.menu[k], S.menu[k + 1]]; S.dirty = true; }
+    else if (a === 'reset') {
+      if (confirm('메뉴를 처음 기본 메뉴로 되돌릴까요? 지금까지 고친 메뉴는 사라져요.')) { await api('/admin/menu/reset', { method: 'POST', headers: H() }); await load(); S.ok = '기본 메뉴로 되돌렸어요.'; }
+    }
+    else if (a === 'save') {
+      S.err = '';
+      const menu = S.menu.map(m => { try { return { id: m.id, cat: m.cat, name: m.name, price: +m.price, on: m.on, opts: optParse(m.optStr) }; }
+        catch (x) { throw new Error(`${m.name || '새 메뉴'}: ${x.message}`); } });
+      await api('/admin/menu', { method: 'PUT', headers: H(), body: { menu } });
+      await load(); S.ok = '저장했어요. 고객 화면에 바로 반영돼요.';
+    }
+    else if (a === 'perCup') { await api('/admin/settings', { method: 'POST', headers: H(), body: { perCup: +$('#pc').value } }); await load(); S.ok = '제조 시간을 저장했어요.'; }
+  } catch (x) { S.err = x.message; }
+  render();
+});
+</script>
+<script src="studio.js"></script>
+<script>load();</script>
+</body>
+</html>

@@ -1,84 +1,105 @@
 # 에떼 사이렌오더 (Cloudflare 버전)
 
-고객 화면과 바리스타 화면을 모두 Cloudflare Workers에서 서비스해요. 주문 저장과 실시간 전달은 Durable Object(SQLite) 하나가 맡고, 화면은 Workers 정적 자산으로 제공합니다. 결제는 픽업할 때 카운터에서 진행해요.
+사내 카페 에떼의 모바일 주문 앱이에요. 고객·바리스타·관리자 화면을 모두 Cloudflare Workers에서 제공해요.
+주문 저장과 실시간 전달은 Durable Object(SQLite) 하나가 맡아요.
 
-## 1. 로컬에서 먼저 실행
+- 로그인: 사번(숫자 6~8자리)
+- 결제: 픽업할 때 카운터에서 현장 결제
+- 디자인: 진한 녹색과 크림 바탕, 제목은 Noto Serif KR, 본문은 Noto Sans KR (Google Fonts), 이모지 대신 선 아이콘
+
+## 화면
+
+| 주소 | 누가 | 할 수 있는 일 |
+|---|---|---|
+| `/` | 직원 | 홈(진행 중 주문, 나만의 메뉴 바로 주문, 카테고리), 메뉴 검색·옵션 선택, 장바구니, 픽업 시간·요청 사항, 주문 상태 실시간 확인, 나만의 메뉴(옵션까지 저장, 바로 주문), 다시 담기, 브라우저 알림 |
+| `/barista` | 바리스타 (PIN) | 주문 보드 4열, 새 주문 알림음, 옵션 강조 표시, 품절 관리, 주문 접수 일시중지, 미수령 취소 |
+| `/admin` | 관리자 (PIN) | 메뉴·가격·옵션·판매 여부·순서 수정, 하루 요약(주문 수, 매출, 시간대별 주문, 인기 메뉴), 한 잔당 제조 시간 설정 |
+
+## 1. 로컬에서 실행
 
 ```bash
 npm install
-npx wrangler dev        # http://localhost:8787
+echo "BARISTA_PIN=0000" > .dev.vars   # 개발용 PIN (Git에 올라가지 않아요)
+npx wrangler dev                      # http://localhost:8787
 ```
 
-- 고객 화면: http://localhost:8787
-- 바리스타 화면: http://localhost:8787/barista
-- 로컬 바리스타 PIN은 `.dev.vars` 파일의 `BARISTA_PIN` 값이에요 (기본 `0000`, 개발용이라 Git에는 올라가지 않아요).
+## 2. Cloudflare에 배포 (GitHub 연결)
 
-## 2. Cloudflare에 배포
+1. Cloudflare 대시보드 → **Workers & Pages → Create → Workers → Import a repository** 에서 이 저장소를 선택해요.
+2. Project name은 `ette-sirenorder`(wrangler.jsonc의 name과 같게), Deploy command는 `npx wrangler deploy`로 둬요.
+3. Worker의 **Settings → Variables and Secrets** 에서 Secret을 등록해요.
+   - `BARISTA_PIN`: 바리스타 화면 PIN (필수, 없으면 바리스타 기능이 모두 막혀요)
+   - `ADMIN_PIN`: 관리자 화면 PIN (선택, 없으면 `BARISTA_PIN`으로 관리자 화면이 열려요)
+4. 이후에는 GitHub에 push할 때마다 자동으로 배포돼요.
 
-```bash
-npx wrangler login                      # 브라우저에서 Cloudflare 로그인
-npx wrangler secret put BARISTA_PIN     # 운영용 바리스타 PIN 입력 (0000 쓰지 마세요)
-npx wrangler deploy
-```
-
-배포가 끝나면 `https://ette-sirenorder.<계정>.workers.dev` 주소가 나와요. 이 주소가 고객·바리스타 공용 주소이고, 바리스타는 뒤에 `/barista`를 붙여 접속해요.
-
-> `BARISTA_PIN`을 설정하지 않으면 바리스타 기능은 모두 거부돼요 (안전한 기본값).
-
-## 3. GitHub 저장소와 연결 (push 하면 자동 배포)
-
-1. 이 폴더를 GitHub 저장소에 올려요 (`node_modules`, `.dev.vars`는 `.gitignore`로 제외돼요).
-2. Cloudflare 대시보드 → **Workers & Pages** → 해당 Worker → **Settings → Builds** 에서 GitHub 저장소를 연결해요.
-3. 배포 명령은 `npx wrangler deploy`, 루트 디렉터리는 저장소 최상위로 설정해요.
-4. 대시보드의 **Settings → Variables and Secrets** 에서 `BARISTA_PIN`을 Secret으로 등록해요.
-
-## 4. 접속 제한 (Cloudflare Access)
-
-지금 앱의 사번 입력은 형식만 확인해서 본인 확인이 되지 않아요. 사내 직원만 쓰게 하려면 Cloudflare Zero Trust의 Access를 붙이세요.
-
-1. 회사 도메인을 Cloudflare에 연결하고, Worker의 **Settings → Domains & Routes** 에서 `order.회사도메인.com` 같은 커스텀 도메인을 추가해요.
-2. **Zero Trust → Access → Applications → Add an application → Self-hosted** 로 위 도메인 전체를 보호해요.
-3. 정책(Policy)은 사내 이메일 도메인(예: `@회사도메인.com`) 또는 사내 IdP(Google Workspace, Microsoft Entra 등) 로그인을 허용하도록 설정해요.
-4. 바리스타 화면은 별도 Application으로 `order.회사도메인.com/barista*` 경로를 만들고, 바리스타 계정만 허용해요.
-5. 요금과 사용 인원 한도는 Cloudflare Zero Trust 요금 페이지에서 확인하세요.
-
-바리스타 API는 Access와 별개로 PIN(`x-pin` 헤더)으로도 보호돼요.
-
-## 5. 주문 상태 (고객 ↔ 바리스타)
+## 3. 주문 상태
 
 | 코드 | 고객 화면 | 바리스타 열 | 바뀌는 시점 |
 |---|---|---|---|
-| 0 | 주문 접수중 | 접수 대기 | 고객이 주문하기를 누름 |
+| 0 | 접수 대기 | 접수 대기 | 고객이 주문하기를 누름 |
 | 1 | 주문 접수 | 접수 완료 | 바리스타가 '접수' 클릭 |
 | 2 | 제조 중 | 제조 중 | '제조 시작' 클릭 |
-| 3 | 제조 완료 | 제조 완료 | '제조 완료' 클릭 |
-| 4 | 픽업 대기 | 픽업 대기 | '픽업 호출' 클릭 (고객에게 알림) |
-| 5 | 수령 완료 | (목록에서 사라짐) | 고객 또는 바리스타가 수령 확인 |
-| 6 | 취소 | (목록에서 사라짐) | 고객은 코드 0에서만, 바리스타는 0~1에서 취소 / 픽업 대기 30분 경과 시 자동 취소 |
+| 3 | 픽업 대기 | 픽업 대기 | '제조 완료 · 픽업 호출' 클릭 (고객에게 알림) |
+| 4 | 수령 완료 | (목록에서 사라짐) | 고객이 '받았어요' 또는 바리스타가 '수령 완료' 클릭 |
+| 5 | 취소 | (목록에서 사라짐) | 고객은 0에서만, 바리스타는 0~1과 3(미수령)에서 취소 / 픽업 대기 30분이 지나면 자동 취소 |
 
-서버가 순서와 권한을 검증해요. 상태가 바뀌면 WebSocket으로 두 화면에 바로 전달돼요.
+- 주문 번호는 매일 `A-001`부터 다시 매겨요 (한국 시간 기준).
+- 예상 대기 시간 = 픽업 대기 전인 잔 수 × 한 잔당 제조 시간(기본 1.5분, 최소 3분). 관리자 화면에서 바꿀 수 있어요.
+- 예전 버전에서 쓰던 주문 데이터(상태 7개)는 처음 실행할 때 새 상태로 자동 변환돼요. 품절 설정은 초기화돼요.
 
-## 6. 구조
+## 4. 메뉴와 옵션
+
+- 처음 배포하면 `src/menu.js`의 기본 메뉴(46개)가 저장돼요. 이후에는 `/admin`에서 고치고, 저장하면 고객 화면에 바로 반영돼요.
+- 옵션 형식: `사이즈*: R, UP+1300 / 온도*: ICE, HOT / 추가: 샷 추가+500`
+  - `*` = 필수로 1개 선택, 없으면 선택 사항(여러 개 가능)
+  - `+금액` = 추가 요금
+- 기본 메뉴의 옵션 가정 (관리자 화면에서 바꿀 수 있어요)
+  - 아메리카노·카페라떼: 사이즈 R / UP(+1,300원)
+  - 커피류: 온도 ICE/HOT, 샷 추가 +500원
+  - 라떼·차: 온도 ICE/HOT
+  - 프라푸치노·스무디·에이드·베이커리: 옵션 없음
+  - 아이스티: 레몬/복숭아, 아이스 에톡: 딸기/망고/블루베리
+- 가격은 항상 서버의 메뉴로 다시 계산해요. 화면에서 가격을 바꿔 보내도 반영되지 않아요.
+
+## 5. 구조
 
 ```
-ette-cloudflare/
 ├─ wrangler.jsonc       Worker, 정적 자산, Durable Object 설정
-├─ package.json
-├─ .dev.vars            로컬 개발용 PIN (Git 제외)
 ├─ src/
 │  ├─ index.js          /api/* → Durable Object, 그 외 → 정적 화면
-│  └─ hub.js            주문 API, 저장, 실시간 전달, 30분 자동 취소
+│  ├─ hub.js            주문·메뉴·나만의 메뉴·관리자 API, 실시간 전달, 30분 미수령 취소
+│  └─ menu.js           기본 메뉴
 └─ public/
-   ├─ index.html        고객 화면 (사번 로그인, 메뉴, 장바구니, 주문 상태)
-   ├─ barista.html      바리스타 화면 (주문 보드, 품절, 접수 중지)
-   ├─ common.js         공통 (상태 이름, API 호출, WebSocket 연결)
+   ├─ index.html        고객 화면
+   ├─ barista.html      바리스타 화면
+   ├─ admin.html        관리자 화면
+   ├─ common.js         공통 (상태 이름, API 호출, WebSocket, 알림, 옵션 형식 변환)
    └─ vendor/bootstrap.min.css   Bootstrap 5.3.3
 ```
 
-## 7. 알아둘 점
+## 6. 알아둘 점
 
-- **사용량**: Durable Object는 무료 플랜에서도 쓸 수 있지만 하루 요청 한도가 있어요. 한도를 넘으면 그날은 요청이 실패해요. 처음 며칠은 대시보드에서 사용량을 확인하고, 부족하면 Workers 유료 플랜으로 올리세요.
-- **데이터**: 최근 주문 500건까지만 보관해요. 장기 매출·정산이 필요하면 D1(SQL)이나 외부 DB로 내보내는 기능을 추가하세요.
-- **메뉴와 가격**: `src/hub.js` 의 `MENU` 배열을 수정하세요.
-- **로그인 교체**: `/api/login` 과 주문 API의 `emp` 를 Access가 전달하는 로그인 정보나 인사 DB 조회로 바꾸면 사번 위조를 막을 수 있어요.
-- **알림**: 지금은 화면 안내와 진동이에요. 사내 메신저 알림은 `setSt()` 에서 연동하면 됩니다.
+- **본인 확인**: 사번은 형식만 확인해요. 다른 사람 사번으로도 주문할 수 있으니, 사내 직원만 쓰게 하려면 Cloudflare Access를 앞에 붙이세요.
+- **알림**: 고객이 '🔔 알림 켜기'를 누르면 탭이 뒤에 있어도 브라우저 알림이 와요. 화면을 완전히 닫으면 오지 않아요 (웹 푸시는 다음 단계).
+- **보관**: 최근 주문 1,000건까지 보관해요. 오래 보관하거나 월별 정산이 필요하면 D1로 옮기세요.
+- **사용량**: Durable Object는 무료 플랜에서도 쓸 수 있지만 하루 요청 한도가 있어요. 전 직원이 쓰기 전에 Workers 유료 플랜을 검토하세요.
+
+## 7. ETTE SIGNATURE 4.0 디자인 업데이트
+
+- 고객용 `/`: 딥그린 헤더, 사진형 프로모션, 반응형 메뉴 카드, 예상 대기 및 주문현황, 자동 전환(8초)·수동 전환·모바일 스와이프·동작 줄이기 설정. 기존 46개 기본 메뉴와 사번 로그인/현장결제 방식 유지.
+- 관리자용 `/admin`: 기존 PIN으로 접속하여 BRAND STUDIO의 프로모션·상품 이미지 관리 사용. 배너 등록/수정/복제/삭제/ON·OFF, 날짜/우선순위/메뉴 연결, 사진 업로드 및 미리보기, 상품별 HOT/ICE/기본 이미지. 기존 메뉴·통계 관리 기능도 유지.
+- 바리스타 `/barista`: 기존 주문 관제 기능 유지, 브랜드 디자인 적용.
+- 배너 설정과 사진 매핑은 기존 Durable Object의 별도 `brand` 키, 업로드 사진은 `brand-image:<UUID>`에 저장. 기존 `db` 및 `menu` 저장소와 마이그레이션을 변경하지 않음. 기본 사계절 및 크리스마스·신년은 매년 반복, 설날·추석은 정확한 연휴에 맞춰 관리자 지정(초기 OFF). 설정이 바뀌면 기존 WebSocket으로 고객 화면에 변경 알림을 전달.
+- 사진은 AI 연출 대표 이미지 12종(약 358×358px), 크리스마스 배너는 참고 디자인에서 사진 부분을 발췌한 514×237px. 실제 판매 상품과 일치하지 않을 수 있으므로 운영 전 실물 사진으로 교체 권장. 관리자가 등록한 사진은 긴 변 최대 1600px, JPEG 약 450KB 이하로 최적화. 기존 이미지 파일의 업로드 및 저장은 PIN으로 보호되나 공개 상품/배너 사진은 공개 URL로 제공. 교체한 업로드 원본은 자동 삭제하지 않으므로 대량 교체 시 저장소 정리 정책을 검토.
+- 배너는 홍보 문구/기존 메뉴 연결 기능이며 가격 할인, 쿠폰, 스탬프 적립 또는 시즌 신메뉴 자동 생성은 구현하지 않음.
+- 기존 인증의 한계(사번 형식만 확인, WebSocket 공개 연결 등)는 유지됨. 사내 실운영 전 Cloudflare Access 등 접근 통제 검토.
+
+### 적용 방법
+
+1. 기존 GitHub 저장소의 백업 또는 별도 테스트 브랜치를 만든다.
+2. `ETTE_SIGNATURE_v4_patch.zip`의 폴더 구조를 유지하여 기존 프로젝트 루트에 압축을 풀고 변경 파일을 덮어쓴다. 기존 package.json, package-lock.json, wrangler.jsonc, src/menu.js, public/common.js 등 미변경 파일은 유지한다.
+3. 기존 개발환경에서 `npm install`, `npx wrangler dev` 실행. 기존 `.dev.vars` 또는 Cloudflare Secret의 PIN을 그대로 사용한다. 신규 비밀값 및 새 Durable Object 마이그레이션은 필요 없다.
+4. 고객/바리스타/관리자 기능과 실제 장비에서 이미지 업로드/날짜 노출을 재검증 후 기존 배포 방식으로 배포한다.
+5. 배포 후 관리자에서 기존 메뉴·주문 정보 확인 및 실물 사진 등록. 테스트 주문은 운영 데이터에 생성하지 않도록 유의.
+
+검증 범위: JavaScript 구문 검사, 원본 OrderHub 로직을 메모리 저장소로 대체한 로컬 테스트(관리자 PIN, 날짜 유효성, 주문 가격, 상태 변경), Chromium에서 실제 화면 코드 및 API 브리지(메뉴·프로모션, 주문, 이미지 등록/복원, 모바일 너비). Cloudflare 런타임, 실제 Durable Object 저장 지속성, WebSocket Hibernation 및 운영 환경 배포는 미검증.
