@@ -90,7 +90,7 @@ function menuView() {
 function render() {
   const a = $('#app');
   if (!S.pin) {
-    a.innerHTML = `<div class="mx-auto studio-login" style="max-width:400px"><h1 class="h3 mb-3 brand text-center">ETTE<small>관리자</small></h1>
+    a.innerHTML = `<div class="mx-auto studio-login" style="max-width:400px"><h1 class="h3 mb-3 brand text-center">DEETE<small>관리자</small></h1>
     <label class="form-label fw-semibold" for="pin">관리자 PIN</label><input id="pin" type="password" class="form-control mb-2" inputmode="numeric">
     ${S.err ? `<div class="small text-danger mb-2">${esc(S.err)}</div>` : ''}<button class="btn btn-success w-100" data-a="login">들어가기</button></div>`;
     return;

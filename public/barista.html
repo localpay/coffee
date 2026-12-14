@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1E4D3A">
-<title>ETTE 바리스타</title>
+<title>DEETE 바리스타</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
@@ -124,7 +124,7 @@ function soldOutPanel() {
 function render() {
   const a = $('#app');
   if (!S.pin) {
-    a.innerHTML = `<div class="login"><div class="mark">ETTE</div><div style="text-align:center;color:var(--mut);font-size:14px;margin-top:4px">바리스타</div>
+    a.innerHTML = `<div class="login"><div class="mark">DEETE</div><div style="text-align:center;color:var(--mut);font-size:14px;margin-top:4px">바리스타</div>
     <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button data-a="login">들어가기</button></div>`;
     return;
@@ -133,7 +133,7 @@ function render() {
   const cols = COL.map((name, s) => { const l = S.orders.filter(o => o.st === s).sort((x, y) => due(x) - due(y));
     return `<section class="col"><div class="col-h"><h2>${name}</h2><span class="cnt ${s === 0 && l.length ? 'hot' : ''}">${l.length}</span></div>
     ${l.map(card).join('') || '<div class="empty">주문이 없어요</div>'}</section>`; }).join('');
-  a.innerHTML = `<header><div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span class="brand">ETTE<small>바리스타</small></span>
+  a.innerHTML = `<header><div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span class="brand">DEETE<small>바리스타</small></span>
   <span class="meta">${hm(S.now)} · 제조 대기 <b>${S.wait.cups}개</b> · 고객 화면 예상 대기 <b>${S.wait.minutes}분</b></span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="hb" data-a="sound">알림음 ${S.sound ? '켜짐' : '꺼짐'}</button>
   <button class="hb" data-a="toggleOut">품절 관리${outN ? ' · ' + outN : ''}</button>
