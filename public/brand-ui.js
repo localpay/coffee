@@ -10,57 +10,171 @@ function campaignActive(c,day=brandDay()){
 }
 const productPhotoCatalog = {
   "아메리카노": {
-    "hot": "/brand/products/01-hot.webp",
-    "ice": "/brand/americano-ice.webp"
+    "ice": "/brand/products/01-i-v59.webp",
+    "hot": "/brand/products/01-h-v59.webp"
   },
   "카페라떼": {
-    "hot": "/brand/products/02-hot.webp",
-    "ice": "/brand/latte-ice.webp"
+    "ice": "/brand/products/02-i-v59.webp",
+    "hot": "/brand/products/02-h-v59.webp"
   },
   "에스프레소": {
-    "default": "/brand/products/03-default.webp"
+    "default": "/brand/products/03-d-v59.webp"
   },
   "카푸치노": {
-    "hot": "/brand/products/04-hot.webp"
+    "ice": "/brand/products/04-i-v59.webp",
+    "hot": "/brand/products/04-h-v59.webp"
   },
   "카페모카": {
-    "hot": "/brand/products/05-hot.webp"
+    "ice": "/brand/products/05-i-v59.webp",
+    "hot": "/brand/products/05-h-v59.webp"
   },
   "카라멜모카": {
-    "hot": "/brand/products/06-hot.webp"
+    "ice": "/brand/products/06-i-v59.webp",
+    "hot": "/brand/products/06-h-v59.webp"
   },
   "모카치노": {
-    "hot": "/brand/products/07-hot.webp"
+    "ice": "/brand/products/07-i-v59.webp",
+    "hot": "/brand/products/07-h-v59.webp"
   },
   "카라멜 마끼야또": {
-    "ice": "/brand/products/08-ice.webp"
+    "ice": "/brand/products/08-i-v59.webp",
+    "hot": "/brand/products/08-h-v59.webp"
   },
   "바닐라라떼": {
-    "hot": "/brand/products/09-hot.webp"
+    "ice": "/brand/products/09-i-v59.webp",
+    "hot": "/brand/products/09-h-v59.webp"
   },
   "카라멜라떼": {
-    "hot": "/brand/products/10-hot.webp"
+    "ice": "/brand/products/10-i-v59.webp",
+    "hot": "/brand/products/10-h-v59.webp"
   },
   "비엔나라떼": {
-    "hot": "/brand/products/11-hot.webp"
+    "ice": "/brand/products/11-i-v59.webp",
+    "hot": "/brand/products/11-h-v59.webp"
+  },
+  "마닐라라떼": {
+    "ice": "/brand/products/12-i-v59.webp",
+    "hot": "/brand/products/12-h-v59.webp"
+  },
+  "오곡라떼": {
+    "ice": "/brand/products/13-i-v59.webp",
+    "hot": "/brand/products/13-h-v59.webp"
+  },
+  "초코라떼": {
+    "ice": "/brand/products/14-i-v59.webp",
+    "hot": "/brand/products/14-h-v59.webp"
   },
   "녹차라떼": {
-    "ice": "/brand/matcha.webp"
+    "ice": "/brand/products/15-i-v59.webp",
+    "hot": "/brand/products/15-h-v59.webp"
+  },
+  "카라멜밀크라떼": {
+    "ice": "/brand/products/16-i-v59.webp",
+    "hot": "/brand/products/16-h-v59.webp"
+  },
+  "홍차라떼": {
+    "ice": "/brand/products/17-i-v59.webp",
+    "hot": "/brand/products/17-h-v59.webp"
+  },
+  "민트초코라떼": {
+    "ice": "/brand/products/18-i-v59.webp",
+    "hot": "/brand/products/18-h-v59.webp"
+  },
+  "블루베리라떼": {
+    "ice": "/brand/products/19-i-v59.webp",
+    "hot": "/brand/products/19-h-v59.webp"
+  },
+  "쑥라떼": {
+    "ice": "/brand/products/20-i-v59.webp",
+    "hot": "/brand/products/20-h-v59.webp"
+  },
+  "미숫가루라떼": {
+    "ice": "/brand/products/21-i-v59.webp",
+    "hot": "/brand/products/21-h-v59.webp"
   },
   "모카프라푸치노": {
-    "default": "/brand/frappe.webp"
+    "default": "/brand/products/22-d-v59.webp"
+  },
+  "녹차프라푸치노": {
+    "default": "/brand/products/23-d-v59.webp"
+  },
+  "민트프라푸치노": {
+    "default": "/brand/products/24-d-v59.webp"
+  },
+  "자바칩프라푸치노": {
+    "default": "/brand/products/25-d-v59.webp"
+  },
+  "화이트프라푸치노": {
+    "default": "/brand/products/26-d-v59.webp"
+  },
+  "아이스티": {
+    "레몬": "/brand/products/27-a-v59.webp",
+    "복숭아": "/brand/products/27-b-v59.webp"
+  },
+  "아이스 에톡": {
+    "딸기": "/brand/products/28-a-v59.webp",
+    "망고": "/brand/products/28-b-v59.webp",
+    "블루베리": "/brand/products/28-c-v59.webp"
   },
   "딸기스무디": {
-    "default": "/brand/strawberry.webp"
+    "default": "/brand/products/29-d-v59.webp"
+  },
+  "망고스무디": {
+    "default": "/brand/products/30-d-v59.webp"
+  },
+  "키위스무디": {
+    "default": "/brand/products/31-d-v59.webp"
+  },
+  "요거트스무디": {
+    "default": "/brand/products/32-d-v59.webp"
+  },
+  "블루베리스무디": {
+    "default": "/brand/products/33-d-v59.webp"
   },
   "수제 레몬에이드": {
-    "default": "/brand/lemon.webp"
+    "default": "/brand/products/34-d-v59.webp"
+  },
+  "수제 자몽에이드": {
+    "default": "/brand/products/35-d-v59.webp"
+  },
+  "유자차": {
+    "ice": "/brand/products/36-i-v59.webp",
+    "hot": "/brand/products/36-h-v59.webp"
+  },
+  "수제 매실차": {
+    "ice": "/brand/products/37-i-v59.webp",
+    "hot": "/brand/products/37-h-v59.webp"
+  },
+  "수제 레몬차": {
+    "ice": "/brand/products/38-i-v59.webp",
+    "hot": "/brand/products/38-h-v59.webp"
+  },
+  "수제 자몽차": {
+    "ice": "/brand/products/39-i-v59.webp",
+    "hot": "/brand/products/39-h-v59.webp"
+  },
+  "수제 오미자차": {
+    "ice": "/brand/products/40-i-v59.webp",
+    "hot": "/brand/products/40-h-v59.webp"
+  },
+  "수제 대추생강차": {
+    "ice": "/brand/products/41-i-v59.webp",
+    "hot": "/brand/products/41-h-v59.webp"
   },
   "허니브래드": {
-    "default": "/brand/toast.webp"
+    "default": "/brand/products/42-d-v59.webp"
+  },
+  "크림치즈프레즐": {
+    "default": "/brand/products/43-d-v59.webp"
+  },
+  "생크림&와플": {
+    "default": "/brand/products/44-d-v59.webp"
   },
   "젤라또&와플": {
-    "default": "/brand/waffle.webp"
+    "default": "/brand/products/45-d-v59.webp"
+  },
+  "크로크무슈": {
+    "default": "/brand/products/46-d-v59.webp"
   }
 };
 function productPhoto(m,sel={},brand={photos:{}}){

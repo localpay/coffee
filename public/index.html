@@ -136,7 +136,7 @@ nav.bottom .cnt{position:absolute;top:8px;left:calc(50% + 6px);min-width:16px;he
 <body data-pwa-role="deete">
 <div id="app"></div>
 <script src="common.js?v=53"></script>
-<script src="brand-ui.js?v=5.8"></script>
+<script src="brand-ui.js?v=5.9"></script>
 <script>
 const STEP = ['접수 대기', '접수', '제조 중', '픽업 대기'];
 const STATUS_TEXT = [
@@ -295,10 +295,16 @@ function homeView(){
  <aside class="home-side"><div class="side-card side-greeting"><div><h3>${esc(S.emp)}님</h3><p>오늘도 디에떼와 함께,<br>특별한 한 잔 어떠세요?</p></div><img src="${esc(productPhoto({id:0,name:'카페라떼',cat:'커피',opts:[]},{온도:['HOT']},S.brand))}" alt=""></div>${homeOrder()}<div id="side-season">${sideCampaign()}</div><div class="side-card side-favorite"><h3>나만의 메뉴</h3>${S.favs.length?`<div class="favs">${S.favs.slice(0,2).map(favCard).join('')}</div>`:'<p>자주 마시는 메뉴를 저장해 두세요.</p>'}<button data-act="go" data-v="fav">나만의 메뉴 보기 ›</button></div></aside></div>
  ${cs.length?`<section class="home-events"><div class="section-title"><div><span class="overline">SEASONAL MOMENTS</span><h2>디에떼의 시즌 컬렉션</h2></div><button data-act="go" data-v="events">이벤트 보기 ${svg('chevron',14)}</button></div>${eventTiles(cs)}</section>`:''}<footer class="home-foot">DEETE · COFFEE &amp; DAILY <span> · 결제는 픽업 시 카운터에서</span></footer>${floatCart()}`;
 }
-function menuView(){
- const q=S.q.trim(),list=S.menu.filter(m=>m.on&&(q?m.name.includes(q):m.cat===S.cat));
- return `<div class="menu-top"><div class="top"><h1 class="title">전체 메뉴</h1><span class="pill ${S.paused?'warn':''}">${S.paused?'주문 접수 중지':`예상 대기 약 ${S.wait.minutes}분`}</span></div><label class="search">${svg('search',18)}<input id="q" aria-label="메뉴 검색" placeholder="메뉴 이름으로 찾기" value="${esc(S.q)}"></label></div>${q?'':`<div class="filter-chips">${cats().map(c=>`<button class="${c===S.cat?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}<div class="catalog-grid all">${list.map(m=>productCard(m)).join('')}</div>${list.length?'':'<div class="empty">찾는 메뉴가 없어요</div>'}<p class="brand-note">상품 이미지는 연출 예시입니다.</p>${floatCart()}`;
+function searchKey(v){return String(v||'').normalize('NFC').toLowerCase().replace(/\s+/g,'');}
+function menuResults(){
+ const q=searchKey(S.q),list=S.menu.filter(m=>m.on&&(q?searchKey(m.name).includes(q):m.cat===S.cat));
+ return `${q?'':`<div class="filter-chips">${cats().map(c=>`<button class="${c===S.cat?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}<div class="catalog-grid all">${list.map(m=>productCard(m)).join('')}</div>${list.length?'':'<div class="empty">찾는 메뉴가 없어요</div>'}<p class="brand-note">상품 이미지는 연출 예시입니다.</p>`;
 }
+function menuView(){
+ return `<div class="menu-top"><div class="top"><h1 class="title">전체 메뉴</h1><span class="pill ${S.paused?'warn':''}">${S.paused?'주문 접수 중지':`예상 대기 약 ${S.wait.minutes}분`}</span></div><label class="search">${svg('search',18)}<input id="q" aria-label="메뉴 검색" placeholder="메뉴 이름으로 찾기" value="${esc(S.q)}"></label></div><div id="menu-results">${menuResults()}</div>${floatCart()}`;
+}
+function updateMenuSearch(){const results=$('#menu-results');if(results)results.innerHTML=menuResults();}
+let searchComposing=false;
 function itemView() {
   const { id, sel, qty } = S.item, m = mOf(id);
   if (!m) { S.item = null; return ''; }
@@ -380,7 +386,8 @@ function render() {
     if(error){error.textContent=S.err||'';error.hidden=!S.err;}
     if(button){button.disabled=loginBusy;button.textContent=loginBusy?'확인 중…':'시작하기';}
     document.body.style.background = ''; return; }
-  const keep = document.activeElement && document.activeElement.id === 'q';
+  const keep = document.activeElement && document.activeElement.id === 'q' && S.view==='menu' && !S.item;
+  if(keep){if(!searchComposing)updateMenuSearch();return;}
   const pickup=$('#pk')?.value,memo=$('#memo')?.value; const oldPage=$('.page'), oldId=oldPage?.dataset.mid, oldScroll=oldPage?.scrollTop||0;
   const v = { home: homeView, menu: menuView, cart: cartView, orders: ordersView, fav: favView, events: eventsView }[S.view] || homeView;
   a.innerHTML = `${brandHeader()}<div class="app view-${S.view}">${v()}</div>${S.view === 'cart' ? '' : navView()}${S.item ? itemView() : ''}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
@@ -398,7 +405,9 @@ async function placeOrder(items, pickup, memo) {
   upsert(o); S.view = 'orders'; S.err = ''; window.scrollTo(0, 0);
   toast(`주문했어요. ${won(o.total)}은 받을 때 카운터에서 결제해 주세요.`);
 }
-document.addEventListener('input', e => { if(e.target.id==='eid')loginDraft.emp=e.target.value; if(e.target.id==='phone'){const el=e.target, count=phoneDigits(el.value.slice(0,el.selectionStart??el.value.length)).length; el.value=formatPhone(el.value); loginDraft.phone=el.value; let pos=0,n=0;while(pos<el.value.length&&n<count){if(/[0-9]/.test(el.value[pos]))n++;pos++;} try{el.setSelectionRange(pos,pos);}catch(_){}} if(e.target.id==='contactConsent')loginDraft.consent=e.target.checked; if (e.target.id === 'q') { S.q = e.target.value; render(); } });
+document.addEventListener('input', e => { if(e.target.id==='eid')loginDraft.emp=e.target.value; if(e.target.id==='phone'){const el=e.target, count=phoneDigits(el.value.slice(0,el.selectionStart??el.value.length)).length; el.value=formatPhone(el.value); loginDraft.phone=el.value; let pos=0,n=0;while(pos<el.value.length&&n<count){if(/[0-9]/.test(el.value[pos]))n++;pos++;} try{el.setSelectionRange(pos,pos);}catch(_){}} if(e.target.id==='contactConsent')loginDraft.consent=e.target.checked; if (e.target.id === 'q') { S.q = e.target.value; if(!e.isComposing&&!searchComposing)updateMenuSearch(); } });
+document.addEventListener('compositionstart',e=>{if(e.target.id==='q')searchComposing=true;});
+document.addEventListener('compositionend',e=>{if(e.target.id==='q'){searchComposing=false;S.q=e.target.value;updateMenuSearch();}});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['eid','phone'].includes(e.target.id)) {e.preventDefault(); $('[data-act=login]')?.click();} });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
